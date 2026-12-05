@@ -505,6 +505,7 @@ import_tables:
 篚	fi3
 榧	fi3
 悱	fi3
+朏	fi3
 費	fi5
 鐨	fi5
 沸	fi5
@@ -519,6 +520,7 @@ import_tables:
 扉	fi5
 痱	fi5
 䉬	fi5
+櫠	fi5
 維	vi2
 惟	vi2
 唯	vi2
@@ -553,6 +555,7 @@ import_tables:
 邸	ti3
 砥	ti3
 牴	ti3
+骶	ti3
 帝	ti5
 渧	ti5
 締	ti5
@@ -1471,6 +1474,7 @@ import_tables:
 鍋	ku1
 堝	ku1
 蝸	ku1
+楇	ku1
 古	ku3
 估	ku3
 詁	ku3
@@ -1492,6 +1496,7 @@ import_tables:
 𦍩	ku3
 盬	ku3
 嗰	ku3
+輠	ku3
 顧	ku5
 雇	ku5
 僱	ku5
@@ -1522,6 +1527,8 @@ import_tables:
 軻	khu1
 坷	khu1
 牁	khu1
+䯊	khu1
+胢	khu1
 疴	khu1
 屙	khu1
 挎	khu1
@@ -1631,6 +1638,7 @@ import_tables:
 荷	wu6
 楛	wu6
 弖	wu6
+輠	wu6
 烏	u1
 嗚	u1
 鎢	u1
@@ -1835,6 +1843,7 @@ import_tables:
 與	yu6
 踰	yu6
 寙	yu6
+窳	yu6
 迂	iu1
 於	iu1
 淤	iu1
@@ -2007,6 +2016,7 @@ import_tables:
 垰	kha3
 楷	kha3
 快	kha5
+髂	kha5
 茄	ga2
 伽	ga2
 笳	ga2
@@ -2365,6 +2375,7 @@ import_tables:
 哦	gho6
 嗄	gho6
 昰	gho6
+輠	gho6
 丫	o1
 亞	o1
 氬	o1
@@ -4139,6 +4150,7 @@ import_tables:
 灒	ze6
 籑	ze6
 轏	ze6
+汭	ze6
 該	ke1
 賅	ke1
 垓	ke1
@@ -4527,6 +4539,7 @@ import_tables:
 肩	cie1
 堅	cie1
 艱	cie1
+囏	cie1
 奸	cie1
 姧	cie1
 姦	cie1
@@ -4974,6 +4987,7 @@ import_tables:
 蜼	we6
 蟪	we6
 軎	we6
+鮪	we6
 威	ue1
 蝛	ue1
 葳	ue1
@@ -5121,6 +5135,7 @@ import_tables:
 詹	tsoe1
 瞻	tsoe1
 譫	tsoe1
+襜	tsoe1
 占	tsoe1
 氈	tsoe1
 粘	tsoe1
@@ -5317,6 +5332,7 @@ import_tables:
 膁	khoe5
 軟	ngoe6
 岸	ngoe6
+㟁	ngoe6
 喭	ngoe6
 蚶	hoe1
 鼾	hoe1
@@ -7005,6 +7021,7 @@ import_tables:
 尋	zin2
 蟳	zin2
 潯	zin2
+鱘	zin2
 蕁	zin2
 旬	zin2
 詢	zin2
@@ -7277,6 +7294,7 @@ import_tables:
 瑻	khuen1
 鯤	khuen1
 崑	khuen1
+崐	khuen1
 鵾	khuen1
 堃	khuen1
 髡	khuen1
@@ -7970,6 +7988,7 @@ import_tables:
 摑	kuaeq7
 聒	kuaeq7
 呱	kuaeq7
+佸	kuaeq7
 豁	huaeq7
 轄	huaeq7
 甩	huaeq7
@@ -8977,6 +8996,7 @@ import_tables:
 幗	kueq7
 嘓	kueq7
 蟈	kueq7
+膕	kueq7
 馘	kueq7
 骨	kueq7
 嗗	kueq7
