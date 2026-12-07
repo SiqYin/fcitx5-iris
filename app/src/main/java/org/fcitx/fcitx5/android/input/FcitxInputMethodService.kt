@@ -58,6 +58,7 @@ import org.fcitx.fcitx5.android.core.SubtypeManager
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.InputFeedbacks
+import org.fcitx.fcitx5.android.iriswu.IrisWuSettingsStore
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
@@ -313,8 +314,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 handleDeleteSurrounding(before, after)
             }
             is FcitxEvent.IMChangeEvent -> {
+                val im = event.data.uniqueName
+                val prevIm = lastFcitxImName
+                lastFcitxImName = im
+                if (prevIm != null && prevIm != "rime" && im == "rime") {
+                    pendingIrisSessionDefaults = true
+                    applyIrisSessionDefaultsIfNeeded()
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    val im = event.data.uniqueName
                     val subtype = SubtypeManager.subtypeOf(im) ?: return
                     skipNextSubtypeChange = im
                     // [^1]: notify system that input method subtype has changed
@@ -762,6 +769,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         postFcitxJob {
             focus(true)
         }
+        applyIrisSessionDefaultsIfNeeded()
         if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
@@ -1102,6 +1110,30 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     /** 本次进程内是否已做过「自动部署 + 更新检测」，避免每次弹键盘都重复 */
     private var keyboardShownHandled = false
+
+    /** 下次进入 Rime 视图时是否需要回归 App 设定的默认方案与汉字标准 */
+    @Volatile
+    private var pendingIrisSessionDefaults = true
+
+    @Volatile
+    private var lastAppliedIrisSettingsVersion = -1L
+
+    @Volatile
+    private var lastFcitxImName: String? = null
+
+    private fun applyIrisSessionDefaultsIfNeeded() {
+        val currentVersion = IrisWuSettingsStore.sessionDefaultsVersion()
+        if (!pendingIrisSessionDefaults && currentVersion == lastAppliedIrisSettingsVersion) return
+        postFcitxJob {
+            val s = IrisWuSettingsStore.load()
+            val schemaDisplayName = IrisWuSettingsStore.defaultSchemaDisplayName()
+            val charsetActionName = IrisWuSettingsStore.defaultChineseStandardActionName(s)
+            if (applyRimeSessionDefaults(schemaDisplayName, charsetActionName)) {
+                pendingIrisSessionDefaults = false
+                lastAppliedIrisSettingsVersion = IrisWuSettingsStore.sessionDefaultsVersion()
+            }
+        }
+    }
 
     /**
      * 键盘被调出时的后台动作。

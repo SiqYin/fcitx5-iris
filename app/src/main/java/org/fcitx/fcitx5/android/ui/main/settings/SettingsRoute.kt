@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.RawConfig
 import org.fcitx.fcitx5.android.data.quickphrase.QuickPhrase
+import org.fcitx.fcitx5.android.iriswu.IrisWuL10n
+import org.fcitx.fcitx5.android.iriswu.IrisWuSettingsFragment
 import org.fcitx.fcitx5.android.ui.main.AboutFragment
 import org.fcitx.fcitx5.android.ui.main.DeveloperFragment
 import org.fcitx.fcitx5.android.ui.main.LicensesFragment
@@ -45,6 +47,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object Index : SettingsRoute()
+
+    @Serializable
+    data object IrisWuSettings : SettingsRoute()
 
     /* ========== Fcitx ========== */
 
@@ -188,6 +193,10 @@ sealed class SettingsRoute : Parcelable {
 
             fragment<MainFragment, Index> {
                 label = ctx.getString(R.string.app_name)
+            }
+
+            fragment<IrisWuSettingsFragment, IrisWuSettings> {
+                label = IrisWuL10n.pageTitle(IrisWuL10n.resolveLanguage(ctx.resources.configuration))
             }
 
             /* ========== Fcitx ========== */

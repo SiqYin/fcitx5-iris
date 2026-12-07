@@ -17,6 +17,7 @@ import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
 import androidx.preference.PreferenceCategory
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.iriswu.IrisWuL10n
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.utils.Const
@@ -65,7 +66,17 @@ class MainFragment : PaddingPreferenceFragment() {
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        val lang = IrisWuL10n.resolveLanguage(resources.configuration)
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
+            addCategory(IrisWuL10n.categoryTitle(lang)) {
+                addPreference(
+                    title = IrisWuL10n.pageTitle(lang),
+                    summary = IrisWuL10n.pageSubtitle(lang),
+                    icon = R.drawable.ic_baseline_tune_24
+                ) {
+                    navigateWithAnim(SettingsRoute.IrisWuSettings)
+                }
+            }
             addCategory("Fcitx") {
                 addDestinationPreference(
                     R.string.global_options,

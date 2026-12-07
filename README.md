@@ -1,64 +1,60 @@
 <div align="center">
-    <img width="200" height="200" alt="小鸢输入法" src="brand/readme-hero.png">
-    <h1>小鸢输入法 Iris Keyboard</h1>
-    <p><b>把 Rime 输入引擎与四套方言方案打进一个 APK，装完即用。</b></p>
+    <img width="200" height="200" alt="小鸢吴语输入法Android版" src="brand/readme-hero.png">
+    <h1>小鸢吴语输入法Android版</h1>
+    <p><b>把 Rime 输入引擎与吴语两套方案打进一个 APK，装完即用；内置 App 条件变体设置。</b></p>
 </div>
 
-**小鸢输入法**（Iris Keyboard）是 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（小企鹅输入法）的独立发行版：把 Rime 输入引擎与四套方言方案直接打进**一个 APK**，词库在构建机上预编译好随包分发，安装激活后**开箱即用**——不再需要装插件 APK，也不再需要手动「部署」。
+**小鸢吴语输入法Android版**（Iris Shanghainese Keyboard）是 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（小企鹅输入法）的独立发行版：把 Rime 输入引擎与两套吴语方案直接打进**一个 APK**，词库在构建机上预编译好随包分发，安装激活后**开箱即用**——不再需要装插件 APK，也不再需要手动「部署」。
 
-## 内置方案
+> 西安话两方案（城区音 / 南郊音）已独立为 [蒹葭西安话输入法](https://github.com/SiqYin/fcitx5-jianjia)；iOS 版见 [小鸢吴语输入法Apple版（SiqYin/hamster-iris）](https://github.com/SiqYin/hamster-iris)。
 
-四个方案全部内置在同一个 APK 里：
+## 内置方案（仅吴语两方案）
 
 | 方案 | schema | 说明 |
 |---|---|---|
-| 吴语·苏沪混合腔 | `wugniu_suwu` | **默认方案**，全量搜狗词表 |
-| 吴语拼音文 | `wugniu_lumozy` | 汉字 ⇄ 拼音文互换（复用 `wugniu_suwu` 词典） |
-| 西安话·城区音 | `chengqyu` | 反引号 `` ` `` 普通话拼音反查、全量搜狗词表 |
-| 西安话·南郊音 | `nanjiao` | 与城区音并行，南郊音体系 |
+| 吴语·苏沪混合腔 | `wugniu_suwu` | **默认方案**，全量搜狗词表、`q` 普通话反查、`x` 笔画反查 |
+| 吴语拼音文 | `wugniu_lumozy` | 汉字 ⇄ 拼音文互换（复用 `wugniu_suwu` 词典与 `lua/lumozy.lua`） |
 
 输入法只有两个：**Rime（中州韵）** 与 **English**，其中 Rime 是默认输入法。方案菜单在键盘上按 `Ctrl+`` 或 F4 切换。
-
-## 默认方案
-
-四个方案全部内置在同一个 APK 里，**默认方案为「吴语·苏沪混合腔」**，
-其余三个可在方案菜单里随时切换。
 
 方案来源：
 
 - 吴语两方案：[SiqYin/wugniu_suwu](https://github.com/SiqYin/wugniu_suwu)（安卓包内同步自该方案库）
-- 西安话两方案：[SiqYin/android-xinganhua](https://github.com/SiqYin/android-xinganhua)（城区/南郊两套，词音数据源自 osfans/MCPDict 及逐字人工裁定）
 - 引擎与界面：上游 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 及 librime 全家
+
+## App 内设置（小鸢设置）
+
+主界面首位「**小鸢设置**」提供与 Apple 版对齐的完整定制能力，蓝色系界面配色（参考 [wugniu_zyinzozin](https://siqyin.github.io/wugniu_zyinzozin/)），App 界面随系统语言自动切换 **简体中文 / 繁體中文 / English / 日本語**（其他语言回退简体中文）：
+
+1. **默认输入方案**滑块：左为吴语混合腔（默认）、右为吴语拼音文；键盘内可临时切换，切到其他输入法再切回时自动回归默认方案。
+2. **默认汉字标准**滑块（7 档）：Rime繁体 / 吴语汉字（默认，下方附吴语汉字说明小字）/ 香港繁体 / 台湾正体 / 日本新字体 / 大陆简体 / 雪萤汉字；键盘内也可调节。
+3. **兼容吴语协会拼音**开关（默认打开：`q→h`、`gni→nyi/ny`、`er→r`）。
+4. **11 个变体合并开关**（默认全开）：尖团不分、干官不分、求拳不分、打党不分、走酒不分、李旅不分、麻摩不分、郭国不分、袜麦不分、司书不分、uen 韵简拼。
+5. **u 韵变体**滑块（5 档）：依苏州 / 依评弹音 / 依苏沪混合腔 / 依上海 / 兼容（默认）。
+6. **注拼音字数**输入框（默认 `1`，可填 `0–10`，`0` 即不备注）。
+7. **容差规则裁定**：`au ⇒ ao`、`ao ⇒ oa` 按设置规范不启用；`oe ⇒ eo` 默认启用；键盘皮肤等原版外观保持不变。
+
+修改拼音变体与注拼音字数后点击页末「**应用并重新部署**」生效；默认方案与汉字标准在下次进入键盘时生效。
 
 ## 下载
 
-见 [Releases](https://github.com/SiqYin/fcitx5-iris/releases)。每个 Release 提供 **4 个 APK**，
-对应 4 个 ABI，一般手机选 **arm64-v8a**。
+见 [Releases](https://github.com/SiqYin/fcitx5-iris/releases)。每个 Release 提供 **4 个 APK**，对应 4 个 ABI，一般手机选 **arm64-v8a**。
 
-安装后打开应用，按引导在系统设置中启用「小鸢输入法」并切换为默认输入法。
-**首次调出键盘会自动完成部署**，不必再手动点「部署」，直接就能打字。
+安装后打开应用，按引导在系统设置中启用「小鸢吴语输入法Android版」并切换为默认输入法，即可直接打字。
 
 ## 更新提醒
 
-调出键盘时会在后台查一次新版：有更新就弹一条**系统通知**，点通知里的「更新」前往下载页。
-同一版本只提醒一次——无论你是点了更新、划掉了通知、还是没理会，只要版本没再升高就不会重复打扰。
+调出键盘时会在后台查一次新版：有更新就弹一条**系统通知**，点通知里的「更新」前往下载页。同一版本只提醒一次——无论点了更新、划掉了通知、还是没理会，只要版本没再升高就不会重复打扰。
 
 ## 与旧直装包的关系
 
-本仓库整合了 [SiqYin/fcitx5-wugniu](https://github.com/SiqYin/fcitx5-wugniu)（吴语）与 [SiqYin/android-xinganhua](https://github.com/SiqYin/android-xinganhua)（西安话）两个直装包的输入方案。包名不同（`io.github.siqyin.iris`），可与旧包并存安装。
-
-两个直装包仍在正常更新，本仓库只是把它的方案与词库同步进来打包；方案内容的维护仍以两个方案库为准。
+本仓库整合了 [SiqYin/fcitx5-wugniu](https://github.com/SiqYin/fcitx5-wugniu)（吴语）的输入方案。包名不同（`io.github.siqyin.iris`），可与旧包并存安装。
 
 ## 开箱即用的原理
 
-- 构建时（CI）在 Ubuntu 上用与安卓包**同版本的 librime**（1.16.1，取自 `lib/fcitx5/src/main/cpp/prebuilt` 子模块）编译 `rime_deployer`，跑 `--build` 把 4 个方案与全部词典编译成 `table/prism/reverse` 产物，连同 `buildinfo.txt` 版本戳打进 APK 的 `assets/usr/share/rime-data/build/`；
-- 该目录正是 librime 的 `prebuilt_data_dir`（`shared_data_dir/build`），运行时加载「已部署资源」的顺序是：手机端 `user_data/build`（无则跳过）→ APK 预置产物；
-- 应用首次启动时（`Fcitx.prepareRimePrebuiltDeployment`）对比 `.iris_buildinfo` 版本：变化则清理手机端旧部署产物并预写 `user.yaml`（`var/last_build_time` 与 `var/previously_selected_schema`），使 librime 的修改检测（`DetectModifications`）直接判定「无修改」，**一次编译都不发生**；默认方案也在这里写入；
-- 兜底：万一用户目录状态与预期不符（覆盖升级换了词库、用户放过自定义 yaml），键盘**首次调出时会自动跑一轮部署**（`RimeAutoDeploy`），仍然不需要用户手动点「部署」；
-- 词库更新只受 APK 体积约束——在手机上编译大词表导致内存超限的问题从根上消失。
-- **预编译用的 librime 版本必须与 prebuilt 子模块一致**：产物二进制格式随版本变化（1.12 写 `Rime::Prism/3.0`，1.16 要求 `>= 4.0` 并拒绝 3.0）。版本不一致时所有方案 prism 加载失败，表现为「完全打不了字」。
-
-兜底：APK 内无预编译产物（本地直接构建）、用户在 Rime 用户目录放了自定义 yaml 时，应用不干预，Rime 走常规部署路径；键盘方案菜单里的「部署」入口保留。
+- 构建时（CI）在 Ubuntu 上用与安卓包**同版本的 librime**（1.16.1，取自 `lib/fcitx5/src/main/cpp/prebuilt` 子模块）编译 `rime_deployer`，按默认设置把 2 个吴语方案与全部词典编译成 `table/prism/reverse` 产物，连同 `buildinfo.txt` 版本戳打进 APK 的 `assets/usr/share/rime-data/build/`；
+- 应用首次启动时（`Fcitx.prepareRimePrebuiltDeployment` / `RimePreset`）按 App 默认设置生成 `wugniu_suwu.custom.yaml`，对比 `.iris_buildinfo` 并预写 `user.yaml`（`var/last_build_time` 与 `var/previously_selected_schema`），实现**开箱秒级可用**；
+- 当用户在「小鸢设置」中更改开关并点击「应用并重新部署」时，App 重新写入 `wugniu_suwu.custom.yaml` 并触发 Rime 重新部署编译。
 
 ## 构建
 
@@ -68,23 +64,6 @@ cd fcitx5-iris
 ./gradlew :app:assembleRelease
 ```
 
-本地直接构建（不跑 CI 预编译）时 APK 内无预编译产物，首次使用需手动部署一次，功能不受影响。
+## 许可证
 
-## 仓库结构
-
-```
-app/                    主应用（单 APK，含 Rime 引擎与全部方案）
-plugin/rime/            Rime 源树（CMake 构建脚本、方案文件、fcitx5-rime 子模块）
-  src/main/cpp/
-    default.yaml        Rime 全局配置（schema_list 只含 4 方案）
-    rime-wugniu-suwu/   吴语方案文件（含预编译产物 build/，不入库）
-    rime-xinganhua/     西安话方案文件（城区 chengqyu、南郊 nanjiao）
-lib/                   fcitx5、libime、fcitx5-lua、fcitx5-chinese-addons
-build-logic/           Gradle 约定插件（assets 数据描述符、CMake 装配等）
-```
-
-## 维护说明
-
-- 上游同步：与 fcitx5-android/fcitx5-wugniu 相同，逐提交核对上游变更；合并时按「保持删除」处理本仓库已移除的插件目录（anthy/chewing/clipboard-filter/hangul/jyutping/sayura/thai/unikey/plugin-base）。
-- 方案文件为只读分发：吴语方案以 wugniu_suwu 上游库为准、西安话方案以 android-xinganhua 为准，更新时同步进 `plugin/rime/src/main/cpp/` 对应目录。
-- CI：`build-custom.yml`（预编译 + 构建签名 APK）与 `release.yml`（tag 触发，等待本次 commit 构建变绿后发布，分支与 tag 需同一次 push）。
+遵循上游 `fcitx5-android` 与 `fcitx5-rime` 的 LGPL-2.1-or-later 许可协议。

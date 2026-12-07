@@ -19,6 +19,7 @@
 #include <fcitx/inputmethodentry.h>
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/inputmethodmanager.h>
+#include <fcitx/menu.h>
 #include <fcitx/userinterfacemanager.h>
 #include <fcitx/action.h>
 #include <fcitx/statusarea.h>
@@ -240,6 +241,36 @@ public:
         newGroup.setDefaultInputMethod(defaultIM);
         imMgr.setGroup(std::move(newGroup));
         imMgr.save();
+        return true;
+    }
+
+    bool applyRimeSessionDefaults(const std::string &schemaDisplayName,
+                                  const std::string &charsetActionName) {
+        auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
+        if (!ic) return false;
+        if (p_instance->inputMethod(ic) != "rime") return false;
+
+        auto &uiMgr = p_instance->userInterfaceManager();
+        auto *imAct = uiMgr.lookupAction("fcitx-rime-im");
+        if (!imAct) return false;
+        auto *menu = imAct->menu();
+        if (!menu) return false;
+
+        bool matchedSchema = false;
+        for (auto *act : menu->actions()) {
+            if (act && act->shortText(ic) == schemaDisplayName) {
+                act->activate(ic);
+                matchedSchema = true;
+                break;
+            }
+        }
+        if (!matchedSchema) return false;
+
+        if (!charsetActionName.empty()) {
+            if (auto *optAct = uiMgr.lookupAction(charsetActionName)) {
+                optAct->activate(ic);
+            }
+        }
         return true;
     }
 
@@ -949,6 +980,18 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_ensureInputMethodGroup(JNIEnv *env, jcl
         preferred.emplace_back(CString(env, string));
     }
     return Fcitx::Instance().ensureInputMethodGroup(preferred, CString(env, defaultIme))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_core_Fcitx_applyRimeSessionDefaults(
+        JNIEnv *env, jclass clazz, jstring schemaDisplayName, jstring charsetActionName) {
+    RETURN_VALUE_IF_NOT_RUNNING(false)
+    return Fcitx::Instance().applyRimeSessionDefaults(
+            CString(env, schemaDisplayName),
+            CString(env, charsetActionName))
                ? JNI_TRUE
                : JNI_FALSE;
 }

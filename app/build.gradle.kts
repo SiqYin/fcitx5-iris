@@ -55,11 +55,10 @@ android {
     }
 
     /**
-     * 单一发行版：四个方案全部内置，默认方案为「吴语·苏沪混合腔」。
+     * 单一发行版：仅内置吴语两方案，默认方案为「吴语·苏沪混合腔」。
      *
-     * 1.0.0/1.0.1 曾经拆成 wugniu / xinganhua 两个 flavor（同内容、仅默认方案与包名不同）。
-     * 1.0.2 起合并回一个版本：包名恢复为 io.github.siqyin.iris，
-     * 默认方案通过 BuildConfig.DEFAULT_SCHEME 注入，运行时写进 rime 的 user.yaml。
+     * 默认方案可通过 App 内「小鸢设置」选择（缺省为 wugniu_suwu），
+     * 运行时写入 rime 的 user.yaml。
      */
     defaultConfig {
         buildConfigField("String", "DEFAULT_SCHEME", "\"wugniu_suwu\"")

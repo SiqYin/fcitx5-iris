@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_release">Iris Keyboard</string>
-    <string name="app_name_debug">Iris Keyboard (Debug)</string>
+    <string name="app_name_release">小鳶呉越語入力法Android版</string>
+    <string name="app_name_debug">小鳶呉越語入力法Android版 (Debug)</string>
     <string name="save">保存</string>
     <string name="input_methods">インプットメソッド</string>
     <string name="add_input_method">インプットメソッドの追加</string>
@@ -254,4 +254,9 @@
     <string name="flip_horizontally">左右反転</string>
     <string name="flip_vertically">上下反転</string>
     <string name="crop">切り取り</string>
-    </resources>
+        <string name="update_available_title">小鳶呉越語入力法Android版に新バージョンがあります</string>
+    <string name="update_available_message">新バージョン %1$s が公開されました。「更新」をタップしてダウンロードページへ移動します。</string>
+    <string name="update_now">更新</string>
+    <string name="update_channel_name">アプリの更新</string>
+    <string name="update_channel_description">小鳶呉越語入力法Android版の新バージョンが公開されたときに通知します</string>
+</resources>

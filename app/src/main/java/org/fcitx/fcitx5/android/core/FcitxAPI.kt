@@ -118,4 +118,9 @@ interface FcitxAPI {
      */
     suspend fun deployRime()
 
+    /**
+     * 切换回默认 Rime 输入方案与默认汉字标准（切输入法再切回时回归）。
+     */
+    suspend fun applyRimeSessionDefaults(schemaDisplayName: String, charsetActionName: String): Boolean
+
 }

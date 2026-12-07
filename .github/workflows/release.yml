@@ -51,37 +51,36 @@ jobs:
         run: |
           TAG="${{ github.ref_name }}"
           cat > notes.md <<'NOTES'
-          ## 小鸢输入法 Iris Keyboard
+          ## 小鸢吴语输入法Android版（Iris Shanghainese Keyboard）
 
           基于上游 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 的独立发行版，
-          四个 Rime 方案全部内置于同一个 APK：
+          内置两个吴语 Rime 方案（西安话两方案已独立为 [蒹葭西安话输入法](https://github.com/SiqYin/fcitx5-jianjia)）：
 
           | 方案 | 说明 | 来源 |
           |---|---|---|
-          | 吴语·苏沪混合腔（wugniu_suwu） | 全量搜狗词表 | [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) |
+          | 吴语·苏沪混合腔（wugniu_suwu） | **默认方案**，全量搜狗词表 | [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) |
           | 吴语拼音文（wugniu_lumozy） | 汉字 ⇄ 拼音文 | 同上 |
-          | 西安话·城区音（chengqyu） | `` ` `` 普通话反查、全量搜狗词表 | [android-xinganhua](https://github.com/SiqYin/android-xinganhua) |
-          | 西安话·南郊音（nanjiao） | 同上 | 同上 |
 
-          ## 单一版本
+          ## App 内「小鸢设置」（v1.1.0+）
 
-          四个方案全部内置在同一个 APK 里，**默认方案为「吴语·苏沪混合腔」**，
-          其余三个可在方案菜单里随时切换（键盘上按 `Ctrl+`` 或 F4）。
+          - **默认输入方案**滑块：吴语混合腔（默认）⇄ 吴语拼音文；键盘内可临时切换，切换其他输入法再切回时自动回归默认方案
+          - **默认汉字标准**滑块（7 档）：Rime繁体 / 吴语汉字（默认，附介绍小字）/ 香港繁体 / 台湾正体 / 日本新字体 / 大陆简体 / 雪萤汉字；键盘内可调
+          - **兼容吴语协会拼音**开关（默认打开）+ **11 个变体合并开关**（默认全开）
+          - **u 韵变体**滑块（5 档）：依苏州 / 依评弹音 / 依苏沪混合腔 / 依上海 / 兼容（默认）
+          - **注拼音字数**输入框（默认 1，0-10，0 即不备注）
+          - 界面语言随系统（简体中文 / 繁體中文 / English / 日本語），蓝色系配色
 
-          **开箱即用**：词库已在构建机上预编译，安装激活后第一次调出键盘会**自动完成部署**，
-          不需要手动点「部署」。
+          **开箱即用**：词库已在构建机上预编译，安装激活后第一次调出键盘即可使用，不需要手动点「部署」。
 
-          **输入法**：只有 **Rime（中州韵，默认）** 与 **English** 两个；
-          自然码、五笔字型、五笔拼音、电报码等码表输入法不随包分发。
+          **输入法**：只有 **Rime（中州韵，默认）** 与 **English** 两个；自然码、五笔字型、五笔拼音、电报码等码表输入法不随包分发。
 
-          **更新提醒**：有新版本时会在手机上收到一条通知，点通知里的「更新」即可前往下载页；
-          同一版本只提醒一次。
+          **更新提醒**：有新版本时会在手机上收到一条通知，点通知里的「更新」即可前往下载页；同一版本只提醒一次。
 
           ## 安装
 
           1. 在下面的文件里选与本机 ABI 对应的 APK（一般手机选 **arm64-v8a**）；
-          2. 安装后打开应用，按引导在系统设置里启用并切换到「小鸢输入法」；
+          2. 安装后打开应用，按引导在系统设置里启用并切换到「小鸢吴语输入法Android版」；
           3. 直接输入。方案菜单在键盘上按 `Ctrl+`` 或 F4（软键盘长按菜单）切换。
           NOTES
-          gh release create "$TAG" -R "${{ github.repository }}" --title "小鸢输入法 Iris Keyboard $TAG" --notes-file notes.md
+          gh release create "$TAG" -R "${{ github.repository }}" --title "小鸢吴语输入法Android版 $TAG" --notes-file notes.md
           find artifacts -name "*.apk" -print0 | xargs -0 gh release upload "$TAG" -R "${{ github.repository }}" --clobber

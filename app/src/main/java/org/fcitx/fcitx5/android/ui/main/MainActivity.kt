@@ -5,8 +5,10 @@
 package org.fcitx.fcitx5.android.ui.main
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
@@ -25,6 +27,7 @@ import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.databinding.ActivityMainBinding
+import org.fcitx.fcitx5.android.iriswu.IrisWuL10n
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.setup.SetupActivity
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
@@ -38,6 +41,14 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     private lateinit var navController: NavController
+
+    override fun attachBaseContext(newBase: Context) {
+        val sysCfg = android.content.res.Resources.getSystem().configuration
+        val targetLocale = IrisWuL10n.resolveAppLocale(sysCfg)
+        val cfg = Configuration(newBase.resources.configuration)
+        cfg.setLocale(targetLocale)
+        super.attachBaseContext(newBase.createConfigurationContext(cfg))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

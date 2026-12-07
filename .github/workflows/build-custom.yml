@@ -57,9 +57,9 @@ jobs:
             libboost-dev libboost-regex-dev libboost-iostreams-dev libboost-system-dev \
             libgoogle-glog-dev libleveldb-dev libmarisa-dev libopencc-dev libyaml-cpp-dev
 
-      # 预编译 Rime 词库：在构建机上（对齐 prebuilt 子模块的 librime 1.12.0）
-      # 用 rime_deployer 把 4 个方案与全部词典编译成 table/prism/reverse 产物，
-      # 连同 .buildinfo 版本戳打进 APK assets（usr/share/rime-data/build/，
+      # 预编译 Rime 词库：在构建机上（对齐 prebuilt 子模块的 librime 1.16.1）
+      # 用 rime_deployer 把 2 个吴语方案与全部词典编译成 table/prism/reverse 产物，
+      # 连同 buildinfo.txt 版本戳打进 APK assets（usr/share/rime-data/build/，
       # 即 librime 的 prebuilt_data_dir）。手机端启动时直接加载，
       # 免手动部署、免在手机上编译——这也是大词表能放回包里的前提。
       - name: Prebuild Rime dictionaries
@@ -106,15 +106,16 @@ jobs:
           # DictCompiler 会在手机上把 104 万条从头编一遍（几十分钟，1.0.0 的卡死即此）。
           mkdir -p "$SRC/rime-wugniu-suwu/build-src"
           cp "$STAGE/luna_pinyin.sogou.dict.yaml" "$SRC/rime-wugniu-suwu/build-src/"
-          cp rime-xinganhua/*.yaml "$STAGE/"
           cp -r rime-wugniu-suwu/lua "$STAGE/lua"
           # 先单独 verbose 编译共享搜狗词库（依赖/错误细节都打出来；
           # 产物留在 staging，后续 --build 会经 checksum 对比直接复用）
           "$DEPLOYER" --compile "$STAGE/luna_pinyin.sogou.schema.yaml" "$OUT" "$STAGE" "$OUT"
+          # 生成默认开关状态对应的 wugniu_suwu.custom.yaml，让预编译产物与 App 默认设置一致
+          python3 "$GITHUB_WORKSPACE/scripts/gen_default_iris_custom.py" "$OUT/wugniu_suwu.custom.yaml"
           # --build [user_data_dir] [shared_data_dir] [staging_dir]
           # staging_dir 即产物目录本身（librime 直接往里写编译产物）
           "$DEPLOYER" --build "$OUT" "$STAGE" "$OUT"
-          rm -f "$OUT/user.yaml" "$OUT/installation.yaml"
+          rm -f "$OUT/user.yaml" "$OUT/installation.yaml" "$OUT/wugniu_suwu.custom.yaml"
           ls -la "$OUT"
           mkdir -p "$SRC/rime-wugniu-suwu/build"
           cp -a "$OUT/." "$SRC/rime-wugniu-suwu/build/"
@@ -125,7 +126,7 @@ jobs:
             > "$SRC/rime-wugniu-suwu/build/buildinfo.txt"
           ls -la "$SRC/rime-wugniu-suwu/build"
 
-      # 单一发行版（1.0.2 起）：四个方案全部内置，默认方案吴语·苏沪混合腔。
+      # 单一发行版：仅内置吴语两方案，默认方案吴语·苏沪混合腔。
       # × 4 个 ABI = 4 个 APK。
       - name: Build Release APK
         shell: bash

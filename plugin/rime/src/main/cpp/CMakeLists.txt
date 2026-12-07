@@ -46,7 +46,7 @@ install(FILES
         "rime-prelude/punctuation.yaml"
         "rime-prelude/symbols.yaml"
         # 下列 luna_pinyin / stroke 文件不在 schema_list（菜单不出现），
-        # 但西安话两方案的反查（Q 普通话拼音 / X 笔画）依赖它们编译词典，必须保留
+        # 但吴语方案的反查（q 普通话拼音 / x 笔画）依赖它们编译词典，必须保留
         "rime-luna-pinyin/luna_pinyin.dict.yaml"
         "rime-luna-pinyin/luna_pinyin.schema.yaml"
         "rime-luna-pinyin/luna_quanpin.schema.yaml"
@@ -88,21 +88,6 @@ install(FILES
         "rime-wugniu-suwu/symbols_wu.yaml"
         "rime-wugniu-suwu/wugniuji.ico"
         "rime-wugniu-suwu/wugniuji.png"
-        DESTINATION "${FCITX_INSTALL_DATADIR}/rime-data"
-        COMPONENT prebuilt-assets
-        )
-
-# xinganhua (西安话·关中片) scheme files
-# 城区音 chengqyu、南郊音 nanjiao 两套方案，各三个文件：
-# schema + 主词典（import_tables 指向字音表）+ 字音表
-# 反查依赖 luna_pinyin / stroke，两个上游方案已随本体装好，无需另外加
-install(FILES
-        "rime-xinganhua/chengqyu.schema.yaml"
-        "rime-xinganhua/chengqyu.dict.yaml"
-        "rime-xinganhua/chengqyu.word.dict.yaml"
-        "rime-xinganhua/nanjiao.schema.yaml"
-        "rime-xinganhua/nanjiao.dict.yaml"
-        "rime-xinganhua/nanjiao.word.dict.yaml"
         DESTINATION "${FCITX_INSTALL_DATADIR}/rime-data"
         COMPONENT prebuilt-assets
         )

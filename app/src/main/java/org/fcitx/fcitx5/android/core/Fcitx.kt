@@ -21,6 +21,7 @@ import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.update.RimeAutoDeploy
 import org.fcitx.fcitx5.android.input.update.RimePreset
+import org.fcitx.fcitx5.android.iriswu.IrisWuSettingsStore
 import org.fcitx.fcitx5.android.utils.ImmutableGraph
 import org.fcitx.fcitx5.android.utils.Locales
 import org.fcitx.fcitx5.android.utils.appContext
@@ -211,6 +212,13 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         setFcitxAddonSubConfig(RIME_ADDON, "deploy", RawConfig())
     }
 
+    override suspend fun applyRimeSessionDefaults(
+        schemaDisplayName: String,
+        charsetActionName: String
+    ): Boolean = withFcitxContext {
+        applyRimeSessionDefaults(schemaDisplayName, charsetActionName)
+    }
+
     init {
         if (lifecycle.currentState != FcitxLifecycle.State.STOPPED)
             throw IllegalAccessException("Fcitx5 has already been created!")
@@ -331,6 +339,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
         @JvmStatic
         external fun ensureInputMethodGroup(preferred: Array<String>, defaultIme: String): Boolean
+
+        @JvmStatic
+        external fun applyRimeSessionDefaults(schemaDisplayName: String, charsetActionName: String): Boolean
 
         @JvmStatic
         external fun getFcitxGlobalConfig(): RawConfig?
@@ -552,7 +563,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         val extContext = FcitxApplication.getInstance().directBootAwareContext
         val extData = extContext.getExternalFilesDir(null) ?: extContext.filesDir
         RimePreset.prepare(
-            defaultScheme = BuildConfig.DEFAULT_SCHEME,
+            defaultScheme = IrisWuSettingsStore.defaultSchemaId(),
             dataDir = DataManager.dataDir,
             rimeUserDir = File(extData, "data/rime")
         )

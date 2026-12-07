@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_release">小鳶輸入法</string>
-    <string name="app_name_debug">小鳶輸入法 (除錯)</string>
+    <string name="app_name_release">小鳶吳語輸入法Android版</string>
+    <string name="app_name_debug">小鳶吳語輸入法Android版 (除錯)</string>
     <string name="save">儲存</string>
     <string name="input_methods">輸入法</string>
     <string name="add_input_method">新增輸入法</string>
@@ -316,4 +316,9 @@
     <string name="emoji_skin_tone_type_6">🏿 深膚色 (Type-6)</string>
     <string name="hide_unsupported_emojis">隱藏不支援的表情</string>
     <string name="preferred_voice_input">首選語音輸入</string>
+    <string name="update_available_title">小鳶吳語輸入法Android版有新版本</string>
+    <string name="update_available_message">新版本 %1$s 已發布，點擊「更新」前往下載。</string>
+    <string name="update_now">更新</string>
+    <string name="update_channel_name">版本更新</string>
+    <string name="update_channel_description">偵測到小鳶吳語輸入法Android版有新版本時提醒</string>
 </resources>

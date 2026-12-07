@@ -98,7 +98,7 @@ object UpdateChecker {
             connectTimeout = 5000
             readTimeout = 5000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "IrisKeyboard/${currentVersionName()}")
+            setRequestProperty("User-Agent", "IrisWuAndroid/${currentVersionName()}")
         }
         try {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
