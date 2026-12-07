@@ -1,8 +1,5 @@
 <div align="center">
-    <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="brand/readme-hero-dark.png">
-        <img width="200" height="200" alt="小鸢输入法" src="brand/readme-hero-light.png">
-    </picture>
+    <img width="200" height="200" alt="小鸢输入法" src="brand/readme-hero.png">
     <h1>小鸢输入法 Iris Keyboard</h1>
     <p><b>把 Rime 输入引擎与四套方言方案打进一个 APK，装完即用。</b></p>
 </div>
