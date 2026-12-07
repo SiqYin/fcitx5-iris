@@ -216,7 +216,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         schemaDisplayName: String,
         charsetActionName: String
     ): Boolean = withFcitxContext {
-        applyRimeSessionDefaults(schemaDisplayName, charsetActionName)
+        JNI.applyRimeSessionDefaults(schemaDisplayName, charsetActionName)
     }
 
     init {

@@ -64,8 +64,8 @@ class IrisWuSettingsFragment : Fragment() {
 
         val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = dp(16)
-            setPadding(pad, dp(12), pad, dp(28))
+            val pad = ctx.dp(16)
+            setPadding(pad, ctx.dp(12), pad, ctx.dp(28))
         }
         root.addView(content, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -124,13 +124,13 @@ class IrisWuSettingsFragment : Fragment() {
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
                 setColor(colorDeep)
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = ctx.dp(10).toFloat()
             }
             val lp = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(48)
+                ctx.dp(48)
             ).apply {
-                topMargin = dp(18)
+                topMargin = ctx.dp(18)
             }
             layoutParams = lp
             setOnClickListener { applyAndRedeploy(lang) }
@@ -204,10 +204,10 @@ class IrisWuSettingsFragment : Fragment() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorDeep)
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(ctx.dp(10), ctx.dp(4), ctx.dp(10), ctx.dp(4))
             background = GradientDrawable().apply {
                 setColor(Color.argb(24, 41, 128, 185))
-                cornerRadius = dp(6).toFloat()
+                cornerRadius = ctx.dp(6).toFloat()
             }
             visibility = if (showBadge) View.VISIBLE else View.GONE
             layoutParams = LinearLayout.LayoutParams(
@@ -215,7 +215,7 @@ class IrisWuSettingsFragment : Fragment() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(8)
+                bottomMargin = ctx.dp(8)
             }
         }
         card.addView(badge)
@@ -236,7 +236,7 @@ class IrisWuSettingsFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4) }
+            ).apply { topMargin = ctx.dp(4) }
         }
         val labelViews = mutableListOf<TextView>()
         options.forEachIndexed { i, label ->
@@ -249,7 +249,7 @@ class IrisWuSettingsFragment : Fragment() {
                     else -> Gravity.CENTER
                 }
                 maxLines = 2
-                setPadding(dp(2), dp(4), dp(2), dp(2))
+                setPadding(ctx.dp(2), ctx.dp(4), ctx.dp(2), ctx.dp(2))
                 setOnClickListener {
                     seekBar.progress = i
                 }
@@ -341,8 +341,8 @@ class IrisWuSettingsFragment : Fragment() {
                 card.addView(View(ctx).apply {
                     setBackgroundColor(Color.argb(28, 91, 127, 158))
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
-                    topMargin = dp(8)
-                    bottomMargin = dp(8)
+                    topMargin = ctx.dp(8)
+                    bottomMargin = ctx.dp(8)
                 })
             }
             val row = LinearLayout(ctx).apply {
@@ -363,7 +363,7 @@ class IrisWuSettingsFragment : Fragment() {
                 setTextColor(colorFootnote)
             })
             row.addView(textCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(12)
+                marginEnd = ctx.dp(12)
             })
 
             val sw = SwitchCompat(ctx).apply {
@@ -410,31 +410,37 @@ class IrisWuSettingsFragment : Fragment() {
         return card
     }
 
-    private fun cardContainer(): LinearLayout = LinearLayout(requireContext()).apply {
-        orientation = LinearLayout.VERTICAL
-        val padH = dp(14)
-        val padV = dp(12)
-        setPadding(padH, padV, padH, padV)
-        background = GradientDrawable().apply {
-            setColor(resolveCardBg())
-            cornerRadius = dp(12).toFloat()
-            setStroke(1, Color.argb(38, 91, 127, 158))
+    private fun cardContainer(): LinearLayout = requireContext().let { ctx ->
+        LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padH = ctx.dp(14)
+            val padV = ctx.dp(12)
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                setColor(resolveCardBg())
+                cornerRadius = ctx.dp(12).toFloat()
+                setStroke(1, Color.argb(38, 91, 127, 158))
+            }
         }
     }
 
-    private fun sectionHeader(title: String): TextView = TextView(requireContext()).apply {
-        text = title
-        textSize = 13.5f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(colorDeep)
-        setPadding(dp(4), dp(14), dp(4), dp(6))
+    private fun sectionHeader(title: String): TextView = requireContext().let { ctx ->
+        TextView(ctx).apply {
+            text = title
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorDeep)
+            setPadding(ctx.dp(4), ctx.dp(14), ctx.dp(4), ctx.dp(6))
+        }
     }
 
-    private fun sectionFooter(textValue: String): TextView = TextView(requireContext()).apply {
-        text = textValue
-        textSize = 12f
-        setTextColor(colorFootnote)
-        setPadding(dp(4), dp(6), dp(4), dp(4))
+    private fun sectionFooter(textValue: String): TextView = requireContext().let { ctx ->
+        TextView(ctx).apply {
+            text = textValue
+            textSize = 12f
+            setTextColor(colorFootnote)
+            setPadding(ctx.dp(4), ctx.dp(6), ctx.dp(4), ctx.dp(4))
+        }
     }
 
     private fun isNightMode(): Boolean {
