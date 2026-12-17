@@ -141,7 +141,17 @@ jobs:
             echo "::error::SIGN_KEY_BASE64 未配置，release 产物将无法签名"
             exit 1
           fi
-          ./gradlew :app:assembleRelease 2>&1 | tee build-main.log
+          for attempt in 1 2 3; do
+            echo "=== Gradle assembleRelease attempt ${attempt}/3 ==="
+            if ./gradlew :app:assembleRelease 2>&1 | tee build-main.log; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Gradle attempt ${attempt} failed; waiting 30s before retry..."
+            sleep 30
+          done
 
       - name: Verify APKs are signed
         shell: bash
