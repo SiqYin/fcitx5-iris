@@ -343,10 +343,10 @@ object IrisWuL10n {
     fun footerApply(lang: IrisWuLanguage = currentLanguage()): String =
         t(
             lang,
-            "拼音变体、注拼音字数与拼音文默认注释配置在点击「应用并重新部署」后写入词库方案；键盘布局与拼音文辅助选项修改后立即生效；默认输入方案、默认汉字标准与默认汉字注释在下次进入键盘时生效。",
-            "拼音變體、註拼音字數與拼音文默認註釋配置在點擊「應用並重新部署」後寫入詞庫方案；鍵盤佈局與拼音文輔助選項修改後立即生效；默認輸入方案、默認漢字標準與默認漢字註釋在下次進入鍵盤時生效。",
-            "Spelling variants, annotation count, and Pinyin default comment settings are deployed to the Rime schemas via Apply & Redeploy; keyboard layout and Pinyin assist take effect immediately; default schema, Chinese standard, and default Hanzi annotations apply on next keyboard activation.",
-            "拼音変種、注記字数、ピンイン既定注釈設定は「適用して再配置」でスキーマへ反映されます。キーボード配列とピンイン補助は即時反映され、既定スキーム・漢字規範・既定漢字注釈は次回起動時に適用されます。"
+            "所有设置修改后均自动实时生效，无需手动重新部署。",
+            "所有設置修改後均自動實時生效，無需手動重新部署。",
+            "All settings take effect automatically in real time — no manual redeploy needed.",
+            "すべての設定は変更と同時に自動で即時反映されます。手動での再配置は不要です。"
         )
 
     fun resetButton(lang: IrisWuLanguage = currentLanguage()): String =
@@ -358,10 +358,10 @@ object IrisWuL10n {
     fun resetDialogMessage(lang: IrisWuLanguage = currentLanguage()): String =
         t(
             lang,
-            "确定将所有小鸢设置恢复为出厂默认值，并重新部署 Rime 方案吗？",
-            "確定將所有小鳶設置恢復為出廠默認值，並重新部署 Rime 方案嗎？",
-            "Reset all Iris Wu settings to factory defaults and redeploy Rime schemas?",
-            "すべての小鳶設定を工場出荷時の既定値に戻し、Rime スキームを再配置しますか？"
+            "确定将所有小鸢设置恢复为出厂默认值吗？",
+            "確定將所有小鳶設置恢復為出廠默認值嗎？",
+            "Reset all Iris Wu settings to factory defaults?",
+            "すべての小鳶設定を工場出荷時の既定値に戻しますか？"
         )
 
     fun resetDialogConfirm(lang: IrisWuLanguage = currentLanguage()): String =

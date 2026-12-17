@@ -61,8 +61,10 @@ class PillSegmentedToggle(context: Context) : View(context) {
     private var animator: ValueAnimator? = null
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
+    private var downY = 0f
     private var startFraction = 0f
     private var isDragging = false
+    private var isVerticalScroll = false
 
     private val rect = RectF()
     private val pillRect = RectF()
@@ -203,15 +205,27 @@ class PillSegmentedToggle(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 animator?.cancel()
                 downX = event.x
+                downY = event.y
                 startFraction = thumbFraction
                 isDragging = false
+                isVerticalScroll = false
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (isVerticalScroll) return false
                 val dx = event.x - downX
-                if (!isDragging && abs(dx) > touchSlop) {
-                    isDragging = true
-                    parent?.requestDisallowInterceptTouchEvent(true)
+                val absDx = abs(dx)
+                val absDy = abs(event.y - downY)
+                if (!isDragging) {
+                    if (absDy > touchSlop && absDy > absDx) {
+                        isVerticalScroll = true
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        return false
+                    }
+                    if (absDx > touchSlop && absDx >= absDy) {
+                        isDragging = true
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
                 }
                 if (isDragging) {
                     thumbFraction = (startFraction + dx / halfSpan).coerceIn(0f, 1f)
@@ -221,7 +235,20 @@ class PillSegmentedToggle(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                val target = if (isDragging) {
+                val wasDragging = isDragging
+                val wasVerticalScroll = isVerticalScroll
+                isDragging = false
+                isVerticalScroll = false
+                if (wasVerticalScroll) {
+                    setSelectedIndex(selectedIdx, animate = true, notify = false)
+                    return false
+                }
+                val isTap = !wasDragging && abs(event.x - downX) <= touchSlop && abs(event.y - downY) <= touchSlop
+                if (!wasDragging && !isTap) {
+                    setSelectedIndex(selectedIdx, animate = true, notify = false)
+                    return true
+                }
+                val target = if (wasDragging) {
                     if (thumbFraction >= 0.5f) 1 else 0
                 } else {
                     if (event.x < width / 2f) 0 else 1
@@ -232,13 +259,13 @@ class PillSegmentedToggle(context: Context) : View(context) {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
                 performClick()
-                isDragging = false
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 setSelectedIndex(selectedIdx, animate = true, notify = false)
                 isDragging = false
+                isVerticalScroll = false
                 return true
             }
         }
@@ -276,7 +303,9 @@ class ContinuousSegmentSlider(context: Context) : View(context) {
     private var animator: ValueAnimator? = null
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
+    private var downY = 0f
     private var isDragging = false
+    private var isVerticalScroll = false
     private var isPressedState = false
 
     private val trackRect = RectF()
@@ -397,15 +426,29 @@ class ContinuousSegmentSlider(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 animator?.cancel()
                 downX = event.x
+                downY = event.y
                 isDragging = false
+                isVerticalScroll = false
                 isPressedState = true
                 invalidate()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!isDragging && abs(event.x - downX) > touchSlop) {
-                    isDragging = true
-                    parent?.requestDisallowInterceptTouchEvent(true)
+                if (isVerticalScroll) return false
+                val absDx = abs(event.x - downX)
+                val absDy = abs(event.y - downY)
+                if (!isDragging) {
+                    if (absDy > touchSlop && absDy > absDx) {
+                        isVerticalScroll = true
+                        isPressedState = false
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        invalidate()
+                        return false
+                    }
+                    if (absDx > touchSlop && absDx >= absDy) {
+                        isDragging = true
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
                 }
                 if (isDragging) {
                     fraction = ((event.x - left) / span).coerceIn(0f, 1f)
@@ -422,7 +465,20 @@ class ContinuousSegmentSlider(context: Context) : View(context) {
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 isPressedState = false
-                if (!isDragging) {
+                val wasDragging = isDragging
+                val wasVerticalScroll = isVerticalScroll
+                isDragging = false
+                isVerticalScroll = false
+                if (wasVerticalScroll) {
+                    invalidate()
+                    return false
+                }
+                if (!wasDragging) {
+                    val isTap = abs(event.x - downX) <= touchSlop && abs(event.y - downY) <= touchSlop
+                    if (!isTap) {
+                        invalidate()
+                        return true
+                    }
                     val tapFraction = ((event.x - left) / span).coerceIn(0f, 1f)
                     val seg = segmentFor(tapFraction)
                     val changed = seg != currentIndex
@@ -434,13 +490,13 @@ class ContinuousSegmentSlider(context: Context) : View(context) {
                     invalidate()
                 }
                 performClick()
-                isDragging = false
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 isPressedState = false
                 isDragging = false
+                isVerticalScroll = false
                 invalidate()
                 return true
             }

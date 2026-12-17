@@ -8,7 +8,16 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.FcitxApplication
+import org.fcitx.fcitx5.android.daemon.FcitxDaemon
+import timber.log.Timber
 import java.io.File
 
 /**
@@ -53,22 +62,26 @@ data class IrisWuSettings(
         spellingHints = spellingHints.coerceIn(0, 10)
     )
 
+    fun needsRimeDeploy(other: IrisWuSettings): Boolean =
+        associationPinyin != other.associationPinyin ||
+            jianTuan != other.jianTuan ||
+            ganGuan != other.ganGuan ||
+            qiuQuan != other.qiuQuan ||
+            daDang != other.daDang ||
+            zouJiu != other.zouJiu ||
+            liLyu != other.liLyu ||
+            maMo != other.maMo ||
+            guoGuo != other.guoGuo ||
+            waMai != other.waMai ||
+            siShu != other.siShu ||
+            uenAbbrev != other.uenAbbrev ||
+            uRhymeVariantIndex != other.uRhymeVariantIndex ||
+            spellingHints != other.spellingHints
+
     fun hasSameRimeConfig(other: IrisWuSettings): Boolean =
-        associationPinyin == other.associationPinyin &&
-            jianTuan == other.jianTuan &&
-            ganGuan == other.ganGuan &&
-            qiuQuan == other.qiuQuan &&
-            daDang == other.daDang &&
-            zouJiu == other.zouJiu &&
-            liLyu == other.liLyu &&
-            maMo == other.maMo &&
-            guoGuo == other.guoGuo &&
-            waMai == other.waMai &&
-            siShu == other.siShu &&
-            uenAbbrev == other.uenAbbrev &&
-            uRhymeVariantIndex == other.uRhymeVariantIndex &&
-            spellingHints == other.spellingHints &&
-            lumozyDefaultComment == other.lumozyDefaultComment
+        needsRimeDeploy(other) ||
+            chineseStandardIndex != other.chineseStandardIndex ||
+            lumozyDefaultComment != other.lumozyDefaultComment
 }
 
 object IrisWuSettingsStore {
@@ -112,6 +125,7 @@ object IrisWuSettingsStore {
         const val U_RHYME_VARIANT_INDEX = "irisWu.uRhymeVariantIndex"
         const val SPELLING_HINTS = "irisWu.spellingHints"
         const val SESSION_DEFAULTS_VERSION = "irisWu.sessionDefaultsVersion"
+        const val STANDARD_DEFAULT_FIXED_V113 = "irisWu.standardDefaultFixedV113"
     }
 
     private fun prefs(): SharedPreferences =
@@ -130,6 +144,24 @@ object IrisWuSettingsStore {
     fun load(): IrisWuSettings {
         val p = prefs()
         val def = IrisWuSettings()
+        if (!p.getBoolean(Keys.STANDARD_DEFAULT_FIXED_V113, false)) {
+            val savedStd = if (p.contains(Keys.CHINESE_STANDARD_INDEX)) {
+                p.getInt(Keys.CHINESE_STANDARD_INDEX, def.chineseStandardIndex)
+            } else {
+                def.chineseStandardIndex
+            }
+            p.edit {
+                putBoolean(Keys.STANDARD_DEFAULT_FIXED_V113, true)
+                if (savedStd == 3) {
+                    // 修复 v1.1.1/v1.1.2 滑轨竖向滚动误触中心段（index 3 = 台湾正体）的遗留偏移，回归出厂默认「吴语汉字（1）」
+                    putInt(Keys.CHINESE_STANDARD_INDEX, def.chineseStandardIndex)
+                    putLong(
+                        Keys.SESSION_DEFAULTS_VERSION,
+                        p.getLong(Keys.SESSION_DEFAULTS_VERSION, 0L) + 1L
+                    )
+                }
+            }
+        }
         return IrisWuSettings(
             defaultSchemaIndex = p.getInt(Keys.DEFAULT_SCHEMA_INDEX, def.defaultSchemaIndex),
             chineseStandardIndex = p.getInt(Keys.CHINESE_STANDARD_INDEX, def.chineseStandardIndex),
@@ -371,6 +403,7 @@ object IrisWuRimeConfigWriter {
                 append("    - '").append(line).append("'\n")
             }
             append("  translator/spelling_hints: ").append(s.spellingHints).append('\n')
+            append("  switches/@3/reset: ").append(s.chineseStandardIndex).append('\n')
         }
     }
 
@@ -403,5 +436,102 @@ object IrisWuRimeConfigWriter {
         rimeDir.mkdirs()
         writeAtomic(rimeDir, LUMOZY_CUSTOM_FILE_NAME, lumozyCustomYamlText(settings))
         return writeAtomic(rimeDir, CUSTOM_FILE_NAME, customYamlText(settings))
+    }
+}
+
+/**
+ * Rime 方案后台自动部署器：修改拼音变体或注拼音字数后防抖自动重部署，无需人工点击。
+ */
+object IrisWuAutoDeployer {
+    private const val CLIENT_NAME = "IrisWuAutoDeployer"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Any()
+    private var debounceJob: Job? = null
+    private var deploying = false
+    private var redeployPending = false
+    private val callbacks = mutableListOf<(Boolean) -> Unit>()
+
+    fun scheduleDeploy(debounceMs: Long = 500L) {
+        synchronized(lock) {
+            debounceJob?.cancel()
+            debounceJob = scope.launch {
+                delay(debounceMs)
+                startOrQueueDeployLocked()
+            }
+        }
+    }
+
+    fun flushIfPending() {
+        val hadPending = synchronized(lock) {
+            val active = debounceJob?.isActive == true
+            if (active) {
+                debounceJob?.cancel()
+                debounceJob = null
+            }
+            active
+        }
+        if (hadPending) {
+            startOrQueueDeployLocked()
+        }
+    }
+
+    fun deployNow(onComplete: ((Boolean) -> Unit)? = null) {
+        synchronized(lock) {
+            debounceJob?.cancel()
+            debounceJob = null
+            if (onComplete != null) {
+                callbacks.add(onComplete)
+            }
+        }
+        startOrQueueDeployLocked()
+    }
+
+    private fun startOrQueueDeployLocked() {
+        synchronized(lock) {
+            if (deploying) {
+                redeployPending = true
+                return
+            }
+            deploying = true
+        }
+        scope.launch { runDeployLoop() }
+    }
+
+    private suspend fun runDeployLoop() {
+        while (true) {
+            val ok = runCatching {
+                IrisWuRimeConfigWriter.writeUserConfig(IrisWuSettingsStore.load())
+                val conn = FcitxDaemon.connect(CLIENT_NAME)
+                try {
+                    conn.runOnReady {
+                        deployRime()
+                    }
+                } finally {
+                    FcitxDaemon.disconnect(CLIENT_NAME)
+                }
+            }.onFailure {
+                Timber.w(it, "IrisWuAutoDeployer: deploy failed")
+            }.isSuccess
+
+            var more = false
+            val doneCallbacks: List<(Boolean) -> Unit>
+            synchronized(lock) {
+                if (redeployPending) {
+                    redeployPending = false
+                    more = true
+                    doneCallbacks = emptyList()
+                } else {
+                    deploying = false
+                    doneCallbacks = callbacks.toList()
+                    callbacks.clear()
+                }
+            }
+            if (doneCallbacks.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    doneCallbacks.forEach { it(ok) }
+                }
+            }
+            if (!more) return
+        }
     }
 }

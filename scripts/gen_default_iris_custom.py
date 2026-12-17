@@ -36,6 +36,7 @@ patch:
     - 'derive/^(.+)([iu])([aeou])([euonqh])$/$1$3$2$4/'
     - 'derive/oe/eo/'
   translator/spelling_hints: 1
+  switches/@3/reset: 1
 """
 
 

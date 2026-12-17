@@ -10,8 +10,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -26,8 +28,6 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
 import org.fcitx.fcitx5.android.utils.toast
@@ -61,6 +61,7 @@ class IrisWuSettingsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
+        settings = IrisWuSettingsStore.load()
         val lang = IrisWuL10n.resolveLanguage(resources.configuration)
 
         val root = ScrollView(ctx).apply {
@@ -149,29 +150,7 @@ class IrisWuSettingsFragment : Fragment() {
         content.addView(buildHintsCard())
         content.addView(sectionFooter(IrisWuL10n.captionHints(lang)))
 
-        // 应用并重新部署按钮
-        val applyBtn = Button(ctx).apply {
-            text = IrisWuL10n.applyButton(lang)
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                setColor(colorDeep)
-                cornerRadius = ctx.dp(10).toFloat()
-            }
-            val lp = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ctx.dp(48)
-            ).apply {
-                topMargin = ctx.dp(18)
-            }
-            layoutParams = lp
-            setOnClickListener { applyAndRedeploy(lang) }
-        }
-        content.addView(applyBtn)
-
-        // 恢复出厂设定按钮（次级小按钮，位于适用并重新部署下方）
+        // 恢复出厂设定按钮（次级小按钮；所有修改均已自动实时生效）
         val resetBtn = Button(ctx).apply {
             text = IrisWuL10n.resetButton(lang)
             setTextColor(resolveResetButtonTextColor())
@@ -186,7 +165,7 @@ class IrisWuSettingsFragment : Fragment() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ctx.dp(40)
             ).apply {
-                topMargin = ctx.dp(10)
+                topMargin = ctx.dp(18)
             }
             layoutParams = lp
             setOnClickListener { confirmFactoryReset(lang) }
@@ -203,15 +182,26 @@ class IrisWuSettingsFragment : Fragment() {
         viewModel.setToolbarTitle(IrisWuL10n.pageTitle(lang))
     }
 
+    override fun onPause() {
+        commitHintsFromField()
+        IrisWuAutoDeployer.flushIfPending()
+        super.onPause()
+    }
+
     private fun updateSettings(next: IrisWuSettings) {
         if (suppressUiCallbacks) return
         val norm = next.normalized()
         if (norm == settings) return
-        val rimeChanged = !norm.hasSameRimeConfig(settings)
+        val prev = settings
+        val rimeConfigChanged = !norm.hasSameRimeConfig(prev)
+        val needsDeploy = norm.needsRimeDeploy(prev)
         settings = norm
         IrisWuSettingsStore.save(norm)
-        if (rimeChanged) {
+        if (rimeConfigChanged) {
             runCatching { IrisWuRimeConfigWriter.writeUserConfig(norm) }
+        }
+        if (needsDeploy) {
+            IrisWuAutoDeployer.scheduleDeploy()
         }
     }
 
@@ -235,14 +225,8 @@ class IrisWuSettingsFragment : Fragment() {
         runCatching { IrisWuRimeConfigWriter.writeUserConfig(defaults) }
         syncUiFromSettings(defaults, animate = true)
 
-        val ctx = requireContext()
-        ctx.toast(IrisWuL10n.deployingToast(lang))
-        viewLifecycleOwner.lifecycleScope.launch {
-            val ok = runCatching {
-                viewModel.fcitx.runOnReady {
-                    deployRime()
-                }
-            }.isSuccess
+        requireContext().toast(IrisWuL10n.deployingToast(lang))
+        IrisWuAutoDeployer.deployNow { ok ->
             if (isAdded) {
                 requireContext().toast(
                     if (ok) IrisWuL10n.resetDoneToast(lang)
@@ -293,34 +277,15 @@ class IrisWuSettingsFragment : Fragment() {
         val parsed = raw.toIntOrNull()?.coerceIn(0, 10) ?: settings.spellingHints
         val clampedStr = parsed.toString()
         if (hintsEdit.text?.toString() != clampedStr) {
-            hintsEdit.setText(clampedStr)
-            hintsEdit.setSelection(clampedStr.length)
-        }
-        updateSettings(settings.copy(spellingHints = parsed))
-    }
-
-    private fun applyAndRedeploy(lang: IrisWuLanguage) {
-        commitHintsFromField()
-        val current = settings.normalized()
-        IrisWuSettingsStore.save(current)
-        IrisWuSettingsStore.bumpSessionDefaultsVersion()
-        runCatching { IrisWuRimeConfigWriter.writeUserConfig(current) }
-
-        val ctx = requireContext()
-        ctx.toast(IrisWuL10n.deployingToast(lang))
-        viewLifecycleOwner.lifecycleScope.launch {
-            val ok = runCatching {
-                viewModel.fcitx.runOnReady {
-                    deployRime()
-                }
-            }.isSuccess
-            if (isAdded) {
-                requireContext().toast(
-                    if (ok) IrisWuL10n.deployedToast(lang)
-                    else IrisWuL10n.deployFailedToast(lang)
-                )
+            suppressUiCallbacks = true
+            try {
+                hintsEdit.setText(clampedStr)
+                hintsEdit.setSelection(clampedStr.length)
+            } finally {
+                suppressUiCallbacks = false
             }
         }
+        updateSettings(settings.copy(spellingHints = parsed))
     }
 
     private fun buildPillToggleCard(
@@ -606,6 +571,28 @@ class IrisWuSettingsFragment : Fragment() {
             filters = arrayOf(InputFilter.LengthFilter(2))
             setText(settings.spellingHints.toString())
             setTextColor(resolvePrimaryText())
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (suppressUiCallbacks) return
+                    val raw = s?.toString()?.trim().orEmpty()
+                    if (raw.isEmpty()) return
+                    val parsed = raw.toIntOrNull() ?: return
+                    val clamped = parsed.coerceIn(0, 10)
+                    if (parsed != clamped) {
+                        val str = clamped.toString()
+                        suppressUiCallbacks = true
+                        try {
+                            hintsEdit.setText(str)
+                            hintsEdit.setSelection(str.length)
+                        } finally {
+                            suppressUiCallbacks = false
+                        }
+                    }
+                    updateSettings(settings.copy(spellingHints = clamped))
+                }
+            })
             setOnFocusChangeListener { _, hasFocus ->
                 if (!hasFocus) commitHintsFromField()
             }
