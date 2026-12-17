@@ -377,6 +377,10 @@ class InputView(
         broadcaster.onSelectionUpdate(start, end)
     }
 
+    fun setAutoCaps(enable: Boolean) {
+        keyboardWindow.setAutoCaps(enable)
+    }
+
     @RequiresApi(Build.VERSION_CODES.R)
     fun handleInlineSuggestions(response: InlineSuggestionsResponse): Boolean {
         return kawaiiBar.handleInlineSuggestions(response)

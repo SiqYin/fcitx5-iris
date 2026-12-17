@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.input
 
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -51,6 +52,7 @@ import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.FormattedText
+import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
@@ -58,7 +60,9 @@ import org.fcitx.fcitx5.android.core.SubtypeManager
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.InputFeedbacks
+import org.fcitx.fcitx5.android.iriswu.IrisLumozyAssist
 import org.fcitx.fcitx5.android.iriswu.IrisWuSettingsStore
+import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
@@ -97,6 +101,46 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * See also [InputConnection#clearMetaKeyStates(int)](https://developer.android.com/reference/android/view/inputmethod/InputConnection#clearMetaKeyStates(int))
      */
     private var lastMetaState: Int = 0
+
+    private val swallowedPhysicalKeyCodes = HashSet<Int>()
+
+    @Volatile
+    private var currentImeEntry: InputMethodEntry? = null
+
+    val lumozyAssist: IrisLumozyAssist by lazy { IrisLumozyAssist(this) }
+
+    private fun activeImeEntry(): InputMethodEntry? =
+        currentImeEntry ?: runCatching {
+            if (::fcitx.isInitialized) fcitx.runImmediately { inputMethodEntryCached } else null
+        }.getOrNull()
+
+    val isLumozyActive: Boolean
+        get() = activeImeEntry()?.let {
+            it.uniqueName == "rime" && it.subMode.name == IrisWuSettingsStore.SCHEMA_NAME_LUMOZY
+        } == true
+
+    val isSuwuActive: Boolean
+        get() = activeImeEntry()?.let {
+            it.uniqueName == "rime" && it.subMode.name == IrisWuSettingsStore.SCHEMA_NAME_SUWU
+        } == true
+
+    val isComposingEmpty: Boolean
+        get() = composing.isEmpty()
+
+    val isComposingSoleApostrophe: Boolean
+        get() = composingText.toString() == "'"
+
+    fun setKeyboardAutoCaps(enable: Boolean) {
+        inputView?.setAutoCaps(enable)
+    }
+
+    fun onLumozyManualCapsChanged(capsState: TextKeyboard.CapsState, wasAutoApplied: Boolean) {
+        lumozyAssist.onManualCapsChanged(capsState, wasAutoApplied)
+    }
+
+    fun onLumozyKeyboardAttachOrImeUpdate() {
+        lumozyAssist.refreshAutoCap()
+    }
 
     private lateinit var pkgNameCache: PackageNameCache
 
@@ -190,6 +234,24 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         replaceInputViews(it)
     }
 
+    @Keep
+    private val irisWuPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            IrisWuSettingsStore.KEY_DEDICATED_APOSTROPHE -> {
+                lumozyAssist.reloadSettings()
+                replaceInputView(ThemeManager.activeTheme)
+                lumozyAssist.refreshAutoCap()
+            }
+            IrisWuSettingsStore.KEY_LUMOZY_AUTO_CAP,
+            IrisWuSettingsStore.KEY_LUMOZY_AUTO_SPACE,
+            IrisWuSettingsStore.KEY_LUMOZY_SMART_SPACE_FIX,
+            IrisWuSettingsStore.KEY_LUMOZY_PUNCT_EAT_SPACE -> {
+                lumozyAssist.reloadSettings()
+                lumozyAssist.refreshAutoCap()
+            }
+        }
+    }
+
     /**
      * Post a fcitx operation to [jobs] to be executed
      *
@@ -221,6 +283,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
+        IrisWuSettingsStore.registerPreferenceChangeListener(irisWuPrefsListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             postFcitxJob {
                 SubtypeManager.syncWith(enabledIme())
@@ -235,17 +298,36 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun handleFcitxEvent(event: FcitxEvent<*>) {
         when (event) {
             is FcitxEvent.CommitStringEvent -> {
-                commitText(event.data.text, event.data.cursor)
+                if (!lumozyAssist.handleCommitString(event.data.text, event.data.cursor)) {
+                    commitText(event.data.text, event.data.cursor)
+                }
             }
             is FcitxEvent.KeyEvent -> event.data.let event@{
                 if (it.states.virtual) {
                     // KeyEvent from virtual keyboard
                     when (it.sym.sym) {
-                        FcitxKeyMapping.FcitxKey_BackSpace -> handleBackspaceKey()
-                        FcitxKeyMapping.FcitxKey_Return -> handleReturnKey()
+                        FcitxKeyMapping.FcitxKey_BackSpace -> {
+                            lumozyAssist.onBeforeBackspaceKey()
+                            handleBackspaceKey()
+                        }
+                        FcitxKeyMapping.FcitxKey_Return -> {
+                            lumozyAssist.onBeforeReturnKey()
+                            handleReturnKey()
+                        }
                         FcitxKeyMapping.FcitxKey_Left -> handleArrowKey(KeyEvent.KEYCODE_DPAD_LEFT)
                         FcitxKeyMapping.FcitxKey_Right -> handleArrowKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        FcitxKeyMapping.FcitxKey_space -> {
+                            if (!lumozyAssist.onIdleSpacePressed()) {
+                                commitText(" ")
+                            }
+                        }
                         else -> if (it.unicode > 0) {
+                            if (Character.charCount(it.unicode) == 1) {
+                                val ch = it.unicode.toChar()
+                                if (lumozyAssist.handleIdlePunctuation(ch)) {
+                                    return@event
+                                }
+                            }
                             commitText(Character.toString(it.unicode))
                         } else {
                             Timber.w("Unhandled Virtual KeyEvent: $it")
@@ -255,6 +337,42 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     // KeyEvent from physical keyboard (or input method engine forwardKey)
                     // use cached event if available
                     cachedKeyEvents.remove(it.timestamp)?.let { keyEvent ->
+                        if (keyEvent.action == KeyEvent.ACTION_UP &&
+                            swallowedPhysicalKeyCodes.remove(keyEvent.keyCode)
+                        ) {
+                            return@event
+                        }
+                        if (keyEvent.action == KeyEvent.ACTION_DOWN && lumozyAssist.isActive()) {
+                            when {
+                                keyEvent.keyCode == KeyEvent.KEYCODE_DEL -> {
+                                    lumozyAssist.onBeforeBackspaceKey()
+                                }
+                                keyEvent.keyCode == KeyEvent.KEYCODE_ENTER ||
+                                    keyEvent.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                    lumozyAssist.onBeforeReturnKey()
+                                }
+                                keyEvent.keyCode == KeyEvent.KEYCODE_SPACE &&
+                                    !keyEvent.isCtrlPressed && !keyEvent.isAltPressed &&
+                                    !keyEvent.isMetaPressed && !keyEvent.isShiftPressed -> {
+                                    if (lumozyAssist.onIdleSpacePressed()) {
+                                        swallowedPhysicalKeyCodes.add(keyEvent.keyCode)
+                                        return@event
+                                    }
+                                }
+                                keyEvent.unicodeChar > 0 &&
+                                    !keyEvent.isCtrlPressed && !keyEvent.isAltPressed &&
+                                    !keyEvent.isMetaPressed &&
+                                    Character.charCount(keyEvent.unicodeChar) == 1 -> {
+                                    val ch = keyEvent.unicodeChar.toChar()
+                                    if (!ch.isLetterOrDigit() && ch != '\'' && ch != ' ' && !ch.isISOControl()) {
+                                        if (lumozyAssist.handleIdlePunctuation(ch)) {
+                                            swallowedPhysicalKeyCodes.add(keyEvent.keyCode)
+                                            return@event
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         /**
                          * intercept the KeyEvent which would cause the default [android.text.method.QwertyKeyListener]
                          * to show a Gingerbread-style CharacterPickerDialog
@@ -299,6 +417,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     } else {
                         // no matching keyCode, commit character once on key down
                         if (!it.up && it.unicode > 0) {
+                            if (Character.charCount(it.unicode) == 1) {
+                                val ch = it.unicode.toChar()
+                                if (ch == ' ' && lumozyAssist.onIdleSpacePressed()) {
+                                    return@event
+                                }
+                                if (ch != '\'' && ch != ' ' && lumozyAssist.handleIdlePunctuation(ch)) {
+                                    return@event
+                                }
+                            }
                             commitText(Character.toString(it.unicode))
                         } else {
                             Timber.w("Unhandled Fcitx KeyEvent: $it")
@@ -314,6 +441,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 handleDeleteSurrounding(before, after)
             }
             is FcitxEvent.IMChangeEvent -> {
+                val wasLumozy = isLumozyActive
+                currentImeEntry = event.data
+                val nowLumozy = isLumozyActive
+                if (wasLumozy != nowLumozy) {
+                    lumozyAssist.resetSessionState()
+                }
+                lumozyAssist.refreshAutoCap()
                 val im = event.data.uniqueName
                 val prevIm = lastFcitxImName
                 lastFcitxImName = im
@@ -330,6 +464,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 if (inputDeviceMgr.evaluateOnInputMethodActivate()) {
                     showStatusIcon(StatusIconMapping.fromEntry(event.data))
                 }
+            }
+            is FcitxEvent.StatusAreaEvent -> {
+                val wasLumozy = isLumozyActive
+                currentImeEntry = event.data.im
+                val nowLumozy = isLumozyActive
+                if (wasLumozy != nowLumozy) {
+                    lumozyAssist.resetSessionState()
+                }
+                lumozyAssist.refreshAutoCap()
             }
             is FcitxEvent.SwitchInputMethodEvent -> {
                 val (reason) = event.data
@@ -427,6 +570,51 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             else -> return
         }
         currentInputConnection.setSelection(target, target)
+    }
+
+    fun commitTextRaw(text: String, cursor: Int = -1) {
+        commitText(text, cursor)
+    }
+
+    fun insertRawSpaceForFlash() {
+        val ic = currentInputConnection ?: return
+        if (selection.latest.start >= 0) {
+            selection.predictOffset(1)
+        }
+        ic.commitText(" ", 1)
+    }
+
+    fun deleteOneCharBeforeCursorForAssist() {
+        val ic = currentInputConnection ?: return
+        if (selection.latest.start > 0) {
+            selection.predictOffset(-1)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ic.deleteSurroundingTextInCodePoints(1, 0)
+        } else {
+            ic.deleteSurroundingText(1, 0)
+        }
+    }
+
+    fun commitPunctWithOptionalSpaceEdit(deleteBefore: Boolean, text: String) {
+        val ic = currentInputConnection ?: return
+        val baseStart = if (composing.isEmpty()) selection.latest.start else composing.start
+        val deleteCount = if (deleteBefore && composing.isEmpty()) 1 else 0
+        resetComposingState()
+        val newPos = if (baseStart >= 0) max(0, baseStart - deleteCount) + text.length else -1
+        if (newPos >= 0) {
+            selection.predict(newPos)
+        }
+        ic.withBatchEdit {
+            if (deleteCount > 0) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    ic.deleteSurroundingTextInCodePoints(deleteCount, 0)
+                } else {
+                    ic.deleteSurroundingText(deleteCount, 0)
+                }
+            }
+            ic.commitText(text, 1)
+        }
     }
 
     fun commitText(text: String, cursor: Int = -1) {
@@ -740,6 +928,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // right cursor position, try to workaround this would simply introduce more bugs.
         selection.resetTo(attribute.initialSelStart, attribute.initialSelEnd)
         resetComposingState()
+        lumozyAssist.resetSessionState()
+        swallowedPhysicalKeyCodes.clear()
         val flags = CapabilityFlags.fromEditorInfo(attribute)
         capabilityFlags = flags
         // EditorInfo may change between onStartInput and onStartInputView
@@ -774,6 +964,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
+            lumozyAssist.refreshAutoCap()
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {
@@ -808,6 +999,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             cursorUpdateIndex
         )
         inputView?.updateSelection(newSelStart, newSelEnd)
+        lumozyAssist.onSelectionUpdated(newSelStart, newSelEnd)
     }
 
     private val contentSize = floatArrayOf(0f, 0f)
@@ -1061,6 +1253,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
+        lumozyAssist.resetSessionState()
+        swallowedPhysicalKeyCodes.clear()
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
         currentInputConnection?.apply {
@@ -1077,6 +1271,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         Timber.d("onFinishInput")
+        lumozyAssist.resetSessionState()
+        swallowedPhysicalKeyCodes.clear()
         postFcitxJob {
             focus(false)
         }
@@ -1101,6 +1297,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
+        IrisWuSettingsStore.unregisterPreferenceChangeListener(irisWuPrefsListener)
+        lumozyAssist.resetSessionState()
         super.onDestroy()
         // Fcitx might be used in super.onDestroy()
         FcitxDaemon.disconnect(javaClass.name)

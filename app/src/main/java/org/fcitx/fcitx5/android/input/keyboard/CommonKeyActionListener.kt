@@ -9,6 +9,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.FcitxAPI
+import org.fcitx.fcitx5.android.core.FcitxKeyMapping
+import org.fcitx.fcitx5.android.core.KeyStates
+import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
@@ -21,6 +24,7 @@ import org.fcitx.fcitx5.android.input.dialog.InputMethodPickerDialog
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Reset
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Selection
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Stopped
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ApostropheAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.CommitAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.DeleteSelectionAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
@@ -90,15 +94,71 @@ class CommonKeyActionListener :
     val listener by lazy {
         KeyActionListener { action, _ ->
             when (action) {
-                is FcitxKeyAction -> service.postFcitxJob {
-                    sendKey(action.act, action.states.states, action.code)
+                is FcitxKeyAction -> {
+                    service.lumozyAssist.flushPendingSpaceRollback()
+                    if (service.isLumozyActive) {
+                        if (!preeditState.isEmpty && action.act.length == 1 &&
+                            !action.act[0].isLetterOrDigit() && action.act != "'"
+                        ) {
+                            service.lumozyAssist.markPendingPunctDuringCompose()
+                        } else if (action.act.length == 1 &&
+                            (action.act[0].isLetter() || action.act == "'")
+                        ) {
+                            service.lumozyAssist.onWordInputStarted()
+                        }
+                    }
+                    service.postFcitxJob {
+                        sendKey(action.act, action.states.states, action.code)
+                    }
                 }
-                is SymAction -> service.postFcitxJob {
-                    sendKey(action.sym, action.states)
+                is ApostropheAction -> {
+                    service.lumozyAssist.flushPendingSpaceRollback()
+                    if (service.isLumozyActive) {
+                        service.lumozyAssist.onWordInputStarted()
+                        service.postFcitxJob {
+                            sendKey(KeySym(FcitxKeyMapping.FcitxKey_apostrophe), KeyStates.Virtual)
+                        }
+                    } else if (service.isSuwuActive) {
+                        if (!preeditState.isEmpty) {
+                            service.postFcitxJob {
+                                sendKey(KeySym(FcitxKeyMapping.FcitxKey_apostrophe), KeyStates.Virtual)
+                            }
+                        } else {
+                            service.commitText("'")
+                        }
+                    } else {
+                        service.postFcitxJob {
+                            sendKey(KeySym(FcitxKeyMapping.FcitxKey_apostrophe), KeyStates.Virtual)
+                        }
+                    }
                 }
-                is CommitAction -> service.postFcitxJob {
-                    commitAndReset()
-                    service.lifecycleScope.launch { service.commitText(action.text) }
+                is SymAction -> {
+                    if (action.sym.sym == FcitxKeyMapping.FcitxKey_space &&
+                        preeditState.isEmpty &&
+                        service.lumozyAssist.onIdleSpacePressed()
+                    ) {
+                        return@KeyActionListener
+                    }
+                    service.lumozyAssist.flushPendingSpaceRollback()
+                    service.postFcitxJob {
+                        sendKey(action.sym, action.states)
+                    }
+                }
+                is CommitAction -> {
+                    service.lumozyAssist.flushPendingSpaceRollback()
+                    service.postFcitxJob {
+                        commitAndReset()
+                        service.lifecycleScope.launch {
+                            if (service.isLumozyActive &&
+                                preeditState.isEmpty &&
+                                action.text.length == 1 &&
+                                service.lumozyAssist.handleIdlePunctuation(action.text[0])
+                            ) {
+                                return@launch
+                            }
+                            service.commitText(action.text)
+                        }
+                    }
                 }
                 is QuickPhraseAction -> service.postFcitxJob {
                     commitAndReset()

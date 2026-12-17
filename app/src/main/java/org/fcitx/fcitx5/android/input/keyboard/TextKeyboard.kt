@@ -17,63 +17,75 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.popup.PopupAction
+import org.fcitx.fcitx5.android.iriswu.IrisWuSettingsStore
 import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
     context: Context,
-    theme: Theme
-) : BaseKeyboard(context, theme, Layout) {
+    theme: Theme,
+    private val dedicatedApostrophe: Boolean = IrisWuSettingsStore.load().dedicatedApostropheKey
+) : BaseKeyboard(context, theme, buildLayout(dedicatedApostrophe)) {
 
     enum class CapsState { None, Once, Lock }
 
     companion object {
         const val Name = "Text"
 
-        val Layout: List<List<KeyDef>> = listOf(
-            listOf(
-                AlphabetKey("Q", "1"),
-                AlphabetKey("W", "2"),
-                AlphabetKey("E", "3"),
-                AlphabetKey("R", "4"),
-                AlphabetKey("T", "5"),
-                AlphabetKey("Y", "6"),
-                AlphabetKey("U", "7"),
-                AlphabetKey("I", "8"),
-                AlphabetKey("O", "9"),
-                AlphabetKey("P", "0")
-            ),
-            listOf(
-                AlphabetKey("A", "@"),
-                AlphabetKey("S", "*"),
-                AlphabetKey("D", "+"),
-                AlphabetKey("F", "-"),
-                AlphabetKey("G", "="),
-                AlphabetKey("H", "/"),
-                AlphabetKey("J", "#"),
-                AlphabetKey("K", "("),
-                AlphabetKey("L", ")")
-            ),
-            listOf(
-                CapsKey(),
-                AlphabetKey("Z", "'"),
-                AlphabetKey("X", ":"),
-                AlphabetKey("C", "\""),
-                AlphabetKey("V", "?"),
-                AlphabetKey("B", "!"),
-                AlphabetKey("N", "~"),
-                AlphabetKey("M", "\\"),
-                BackspaceKey()
-            ),
-            listOf(
-                LayoutSwitchKey("?123", ""),
-                CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
-                LanguageKey(),
-                SpaceKey(),
-                SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
-                ReturnKey()
+        private val KEEP_CAPS_ON_CHAR = setOf("'", "(", "[", "{", "\"", "“", "‘")
+
+        fun buildLayout(dedicatedApostrophe: Boolean): List<List<KeyDef>> {
+            val row4 = buildList {
+                add(LayoutSwitchKey("?123", ""))
+                add(CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative))
+                add(LanguageKey())
+                if (dedicatedApostrophe) {
+                    add(ApostropheKey(0.1f, KeyDef.Appearance.Variant.Alternative))
+                }
+                add(SpaceKey())
+                add(SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative))
+                add(ReturnKey())
+            }
+            return listOf(
+                listOf(
+                    AlphabetKey("Q", "1"),
+                    AlphabetKey("W", "2"),
+                    AlphabetKey("E", "3"),
+                    AlphabetKey("R", "4"),
+                    AlphabetKey("T", "5"),
+                    AlphabetKey("Y", "6"),
+                    AlphabetKey("U", "7"),
+                    AlphabetKey("I", "8"),
+                    AlphabetKey("O", "9"),
+                    AlphabetKey("P", "0")
+                ),
+                listOf(
+                    AlphabetKey("A", "@"),
+                    AlphabetKey("S", "*"),
+                    AlphabetKey("D", "+"),
+                    AlphabetKey("F", "-"),
+                    AlphabetKey("G", "="),
+                    AlphabetKey("H", "/"),
+                    AlphabetKey("J", "#"),
+                    AlphabetKey("K", "("),
+                    AlphabetKey("L", ")")
+                ),
+                listOf(
+                    CapsKey(),
+                    AlphabetKey("Z", if (dedicatedApostrophe) "`" else "'"),
+                    AlphabetKey("X", ":"),
+                    AlphabetKey("C", "\""),
+                    AlphabetKey("V", "?"),
+                    AlphabetKey("B", "!"),
+                    AlphabetKey("N", "~"),
+                    AlphabetKey("M", "\\"),
+                    BackspaceKey()
+                ),
+                row4
             )
-        )
+        }
+
+        val Layout: List<List<KeyDef>> = buildLayout(true)
     }
 
     val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
@@ -102,6 +114,25 @@ class TextKeyboard(
     }
 
     private var capsState: CapsState = CapsState.None
+    private var capsStateAutoApplied: Boolean = false
+
+    var onManualCapsChangeListener: ((CapsState, Boolean) -> Unit)? = null
+    var onAttachOrImeUpdateListener: (() -> Unit)? = null
+
+    fun setAutoCaps(enable: Boolean) {
+        if (capsState == CapsState.Lock) return
+        if (enable && capsState == CapsState.None) {
+            capsState = CapsState.Once
+            capsStateAutoApplied = true
+            updateCapsButtonIcon()
+            updateAlphabetKeys()
+        } else if (!enable && capsState == CapsState.Once && capsStateAutoApplied) {
+            capsState = CapsState.None
+            capsStateAutoApplied = false
+            updateCapsButtonIcon()
+            updateAlphabetKeys()
+        }
+    }
 
     private fun transformAlphabet(c: String): String {
         return when (capsState) {
@@ -118,32 +149,48 @@ class TextKeyboard(
         when (action) {
             is KeyAction.FcitxKeyAction -> when (source) {
                 KeyActionListener.Source.Keyboard -> {
-                    when (capsState) {
-                        CapsState.None -> {
-                            transformed = action.copy(act = action.act.lowercase())
+                    val isLetter = action.act.length == 1 && action.act[0].isLetter()
+                    if (isLetter) {
+                        when (capsState) {
+                            CapsState.None -> {
+                                transformed = action.copy(act = action.act.lowercase())
+                            }
+                            CapsState.Once -> {
+                                transformed = action.copy(
+                                    act = action.act.uppercase(),
+                                    states = KeyStates(KeyState.Virtual, KeyState.Shift)
+                                )
+                                capsStateAutoApplied = false
+                                switchCapsState()
+                            }
+                            CapsState.Lock -> {
+                                transformed = action.copy(
+                                    act = action.act.uppercase(),
+                                    states = KeyStates(KeyState.Virtual, KeyState.CapsLock)
+                                )
+                            }
                         }
-                        CapsState.Once -> {
-                            transformed = action.copy(
-                                act = action.act.uppercase(),
-                                states = KeyStates(KeyState.Virtual, KeyState.Shift)
-                            )
-                            switchCapsState()
-                        }
-                        CapsState.Lock -> {
-                            transformed = action.copy(
-                                act = action.act.uppercase(),
-                                states = KeyStates(KeyState.Virtual, KeyState.CapsLock)
-                            )
-                        }
+                    } else if (capsState == CapsState.Once && action.act !in KEEP_CAPS_ON_CHAR) {
+                        capsStateAutoApplied = false
+                        switchCapsState()
                     }
                 }
                 KeyActionListener.Source.Popup -> {
-                    if (capsState == CapsState.Once) {
+                    if (capsState == CapsState.Once && action.act !in KEEP_CAPS_ON_CHAR) {
+                        capsStateAutoApplied = false
                         switchCapsState()
                     }
                 }
             }
-            is KeyAction.CapsAction -> switchCapsState(action.lock)
+            is KeyAction.ApostropheAction -> {
+                // Keep CapsState.Once active so 'Ciba at sentence start capitalizes C
+            }
+            is KeyAction.CapsAction -> {
+                val wasAuto = capsStateAutoApplied
+                capsStateAutoApplied = false
+                switchCapsState(action.lock)
+                onManualCapsChangeListener?.invoke(capsState, wasAuto)
+            }
             else -> {}
         }
         super.onAction(transformed, source)
@@ -151,8 +198,10 @@ class TextKeyboard(
 
     override fun onAttach() {
         capsState = CapsState.None
+        capsStateAutoApplied = false
         updateCapsButtonIcon()
         updateAlphabetKeys()
+        onAttachOrImeUpdateListener?.invoke()
     }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
@@ -170,8 +219,10 @@ class TextKeyboard(
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
         if (capsState != CapsState.None) {
+            capsStateAutoApplied = false
             switchCapsState()
         }
+        onAttachOrImeUpdateListener?.invoke()
     }
 
     private fun transformPopupPreview(c: String): String {
@@ -182,17 +233,32 @@ class TextKeyboard(
 
     override fun onPopupAction(action: PopupAction) {
         val newAction = when (action) {
-            is PopupAction.PreviewAction -> action.copy(content = transformPopupPreview(action.content))
-            is PopupAction.PreviewUpdateAction -> action.copy(content = transformPopupPreview(action.content))
+            is PopupAction.PreviewAction -> {
+                if (dedicatedApostrophe && action.content == "'") action
+                else action.copy(content = transformPopupPreview(action.content))
+            }
+            is PopupAction.PreviewUpdateAction -> {
+                if (dedicatedApostrophe && action.content == "'") action
+                else action.copy(content = transformPopupPreview(action.content))
+            }
             is PopupAction.ShowKeyboardAction -> {
                 when (action.keyboard) {
                     is KeyDef.Popup.Keyboard.Preset -> {
                         val label = action.keyboard.label
-                        if (label.length == 1 && label[0].isLetter())
+                        if (dedicatedApostrophe && (label == "z" || label == "Z")) {
+                            val items = if (label == "z") {
+                                arrayOf("`", "Z", "'", "ž", "ź", "ż")
+                            } else {
+                                arrayOf("`", "z", "'", "Ž", "Ź", "Ż")
+                            }
+                            action.copy(keyboard = KeyDef.Popup.Keyboard.Explicit(items))
+                        } else if (label.length == 1 && label[0].isLetter()) {
                             action.copy(
                                 keyboard = action.keyboard.copy(label = transformAlphabet(label))
                             )
-                        else action
+                        } else {
+                            action
+                        }
                     }
                     is KeyDef.Popup.Keyboard.Explicit -> action
                 }
@@ -245,6 +311,7 @@ class TextKeyboard(
 
     private fun updatePunctuationKeys() {
         textKeys.forEach {
+            if (it.id == R.id.button_apostrophe) return@forEach
             if (it is AltTextKeyView) {
                 it.def as KeyDef.Appearance.AltText
                 it.altText.text = transformPunctuation(it.def.altText)

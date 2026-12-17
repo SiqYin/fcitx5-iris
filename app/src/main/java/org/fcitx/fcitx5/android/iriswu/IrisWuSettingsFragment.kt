@@ -94,6 +94,15 @@ class IrisWuSettingsFragment : Fragment() {
         })
         content.addView(sectionFooter(IrisWuL10n.captionWyHanzi(lang)))
 
+        // 3.5 键盘布局：独立 U+0027 小撇键
+        content.addView(sectionHeader(IrisWuL10n.sectionKeyboardLayout(lang)))
+        content.addView(buildKeyboardLayoutCard(lang))
+
+        // 3.6 吴语拼音文辅助（默认全开）
+        content.addView(sectionHeader(IrisWuL10n.sectionLumozyAssist(lang)))
+        content.addView(buildLumozyAssistCard(lang))
+        content.addView(sectionFooter(IrisWuL10n.footerLumozyAssist(lang)))
+
         // 4 + 5. 兼容吴语协会拼音 + 11 个变体合并开关（默认全开）
         content.addView(sectionHeader(IrisWuL10n.sectionVariants(lang)))
         content.addView(buildTogglesCard(lang))
@@ -150,9 +159,12 @@ class IrisWuSettingsFragment : Fragment() {
     private fun updateSettings(next: IrisWuSettings) {
         val norm = next.normalized()
         if (norm == settings) return
+        val rimeChanged = !norm.hasSameRimeConfig(settings)
         settings = norm
         IrisWuSettingsStore.save(norm)
-        runCatching { IrisWuRimeConfigWriter.writeUserConfig(norm) }
+        if (rimeChanged) {
+            runCatching { IrisWuRimeConfigWriter.writeUserConfig(norm) }
+        }
     }
 
     private fun commitHintsFromField() {
@@ -285,8 +297,52 @@ class IrisWuSettingsFragment : Fragment() {
         return card
     }
 
+    private fun buildKeyboardLayoutCard(lang: IrisWuLanguage): View = buildSwitchCard(
+        listOf(
+            ToggleRowSpec(
+                IrisWuL10n.tDedicatedApostrophe(lang),
+                IrisWuL10n.dDedicatedApostrophe(lang),
+                { settings.dedicatedApostropheKey }
+            ) { v ->
+                updateSettings(settings.copy(dedicatedApostropheKey = v))
+            }
+        )
+    )
+
+    private fun buildLumozyAssistCard(lang: IrisWuLanguage): View = buildSwitchCard(
+        listOf(
+            ToggleRowSpec(
+                IrisWuL10n.tLumozyAutoCap(lang),
+                IrisWuL10n.dLumozyAutoCap(lang),
+                { settings.lumozyAutoCap }
+            ) { v ->
+                updateSettings(settings.copy(lumozyAutoCap = v))
+            },
+            ToggleRowSpec(
+                IrisWuL10n.tLumozyAutoSpace(lang),
+                IrisWuL10n.dLumozyAutoSpace(lang),
+                { settings.lumozyAutoSpace }
+            ) { v ->
+                updateSettings(settings.copy(lumozyAutoSpace = v))
+            },
+            ToggleRowSpec(
+                IrisWuL10n.tLumozySmartSpaceFix(lang),
+                IrisWuL10n.dLumozySmartSpaceFix(lang),
+                { settings.lumozySmartSpaceFix }
+            ) { v ->
+                updateSettings(settings.copy(lumozySmartSpaceFix = v))
+            },
+            ToggleRowSpec(
+                IrisWuL10n.tLumozyPunctEatSpace(lang),
+                IrisWuL10n.dLumozyPunctEatSpace(lang),
+                { settings.lumozyPunctEatSpace }
+            ) { v ->
+                updateSettings(settings.copy(lumozyPunctEatSpace = v))
+            }
+        )
+    )
+
     private fun buildTogglesCard(lang: IrisWuLanguage): View {
-        val card = cardContainer()
         val items = listOf(
             ToggleRowSpec(IrisWuL10n.tAssociation(lang), IrisWuL10n.dAssociation(lang), { settings.associationPinyin }) { v ->
                 updateSettings(settings.copy(associationPinyin = v))
@@ -325,6 +381,11 @@ class IrisWuSettingsFragment : Fragment() {
                 updateSettings(settings.copy(uenAbbrev = v))
             }
         )
+        return buildSwitchCard(items)
+    }
+
+    private fun buildSwitchCard(items: List<ToggleRowSpec>): View {
+        val card = cardContainer()
 
         val ctx = requireContext()
         val thumbTint = ColorStateList(

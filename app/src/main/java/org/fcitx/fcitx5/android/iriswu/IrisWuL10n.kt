@@ -86,10 +86,10 @@ object IrisWuL10n {
     fun pageSubtitle(lang: IrisWuLanguage = currentLanguage()): String =
         t(
             lang,
-            "默认方案、汉字标准、拼音变体与注拼音字数",
-            "默認方案、漢字標準、拼音變體與註拼音字數",
-            "Default schema, Chinese standard, spelling variants & hints",
-            "既定スキーム、漢字規範、拼音変種、注記字数"
+            "默认方案、汉字标准、拼音文辅助、键盘布局与拼音变体",
+            "默認方案、漢字標準、拼音文輔助、鍵盤佈局與拼音變體",
+            "Schema, Chinese standard, Pinyin assist, keyboard layout & variants",
+            "既定スキーム、漢字規範、ピンイン補助、配列と変種"
         )
 
     fun sectionSchema(lang: IrisWuLanguage = currentLanguage()): String =
@@ -247,13 +247,88 @@ object IrisWuL10n {
     fun applyButton(lang: IrisWuLanguage = currentLanguage()): String =
         t(lang, "应用并重新部署", "應用並重新部署", "Apply & Redeploy", "適用して再配置")
 
+    fun sectionKeyboardLayout(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "键盘布局", "鍵盤佈局", "Keyboard Layout", "キーボード配列")
+
+    fun tDedicatedApostrophe(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "独立小撇键（'）", "獨立小撇鍵（'）", "Dedicated Apostrophe Key (')", "独立アポストロフィキー（'）")
+
+    fun dDedicatedApostrophe(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "在小地球与空格键之间增设独立 '（U+0027）键，Z 键默认符号改为 `；关闭后恢复常规键位。吴语拼音文中 ' 参与选词联想始终生效。",
+            "在小地球與空格鍵之間增設獨立 '（U+0027）鍵，Z 鍵默認符號改為 `；關閉後恢復常規鍵位。吳語拼音文中 ' 參與選詞聯想始終生效。",
+            "Adds a dedicated ' (U+0027) key between the globe and spacebar, changing Z's default alt symbol to `. Turn off to restore the standard layout. In Shanghainese Pinyin, ' always participates in candidate matching.",
+            "地球キーとスペースキーの間に独立した '（U+0027）キーを追加し、Z キーの既定記号を ` に変更します。オフにすると通常配列に戻ります。呉越語ピンインでの ' の候補予測は常に有効です。"
+        )
+
+    fun sectionLumozyAssist(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "吴语拼音文辅助", "吳語拼音文輔助", "Shanghainese Pinyin Assist", "呉越語ピンイン補助")
+
+    fun tLumozyAutoCap(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "句首自动大写", "句首自動大寫", "Auto-Capitalization", "文頭自動大文字")
+
+    fun dLumozyAutoCap(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "输入光标位于句首时，虚拟键盘自动开启首字母大写",
+            "輸入光標位於句首時，虛擬鍵盤自動開啟首字母大寫",
+            "Automatically enables Shift on the virtual keyboard at sentence starts",
+            "カーソルが文頭にあるとき、仮想キーボードのシフトを自動で有効にします"
+        )
+
+    fun tLumozyAutoSpace(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "词汇间自动空格", "詞彙間自動空格", "Auto-Space Between Words", "単語間の自動スペース")
+
+    fun dLumozyAutoSpace(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "词汇上屏及部分标点输入后自动补入词间空格",
+            "詞彙上屏及部分標點輸入後自動補入詞間空格",
+            "Automatically inserts a space after committing words and punctuation",
+            "単語や句読点の確定後にスペースを自動挿入します"
+        )
+
+    fun tLumozySmartSpaceFix(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "误按空格自动纠错", "誤按空格自動糾錯", "Auto-Fix Accidental Space", "誤入力スペースの自動補正")
+
+    fun dLumozySmartSpaceFix(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "自动空格后多按一次空格将自动回退修复；按第二次空格起正常输入空格",
+            "自動空格後多按一次空格將自動回退修復；按第二次空格起正常輸入空格",
+            "Automatically corrects one accidental extra space after auto-spacing; pressing Space a second time inserts a space normally",
+            "自動スペース直後の1回目の余分なスペースを自動補正し、2回目以降は通常どおりスペースを入力します"
+        )
+
+    fun tLumozyPunctEatSpace(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "标点前自动回吃空格", "標點前自動回吃空格", "Eat Space Before Punctuation", "句読点前のスペース自動削除")
+
+    fun dLumozyPunctEatSpace(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "输入逗号、句号等标点时自动回吃前方的空格",
+            "輸入逗號、句號等標點時自動回吃前方的空格",
+            "Automatically deletes a preceding space before commas, periods, and similar punctuation",
+            "コンマやピリオドなどの入力時に直前のスペースを自動で削除します"
+        )
+
+    fun footerLumozyAssist(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "以上辅助选项仅在吴语拼音文方案中生效，修改后立即生效，无需重新部署。",
+            "以上輔助選項僅在吳語拼音文方案中生效，修改後立即生效，無需重新部署。",
+            "These assist options apply only to Shanghainese Pinyin and take effect immediately without redeploying.",
+            "上記の補助オプションは呉越語ピンインスキームでのみ有効で、変更は再配置なしで即座に反映されます。"
+        )
+
     fun footerApply(lang: IrisWuLanguage = currentLanguage()): String =
         t(
             lang,
-            "拼音变体与注拼音字数需点击上方按钮重新部署后生效；默认输入方案与默认汉字标准在下次进入键盘时生效。",
-            "拼音變體與註拼音字數需點擊上方按鈕重新部署後生效；默認輸入方案與默認漢字標準在下次進入鍵盤時生效。",
-            "Spelling variants and the annotation count take effect after tapping Apply & Redeploy; the default schema and Chinese standard apply on next keyboard activation.",
-            "拼音変種と注記字数は「適用して再配置」の後に有効になります。既定スキームと漢字規範は次回キーボード起動時に適用されます。"
+            "拼音变体与注拼音字数需点击上方按钮重新部署后生效；键盘布局与拼音文辅助选项修改后立即生效；默认输入方案与默认汉字标准在下次进入键盘时生效。",
+            "拼音變體與註拼音字數需點擊上方按鈕重新部署後生效；鍵盤佈局與拼音文輔助選項修改後立即生效；默認輸入方案與默認漢字標準在下次進入鍵盤時生效。",
+            "Spelling variants and annotation count require tapping Apply & Redeploy; keyboard layout and Pinyin assist options take effect immediately; default schema and Chinese standard apply on next keyboard activation.",
+            "拼音変種と注記字数は「適用して再配置」後に有効になります。キーボード配列とピンイン補助は即時反映され、既定スキームと漢字規範は次回起動時に適用されます。"
         )
 
     fun deployingToast(lang: IrisWuLanguage = currentLanguage()): String =

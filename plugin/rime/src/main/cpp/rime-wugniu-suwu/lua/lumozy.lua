@@ -2,6 +2,7 @@
 --
 -- 由 wugniu_lumozy.schema.yaml 直接引用，弗需要在 rime.lua 裏向註冊：
 --   lua_processor@*lumozy*case_processor   排在 speller 之前
+--   lua_translator@*lumozy*apos_translator 排在 script_translator 之前
 --   lua_filter@*lumozy*romazy_filter       排在 simplifier 之後
 --
 -- 原理（學昭明語 romanization_input 个做法）：
@@ -9,28 +10,82 @@
 --   TEXT 是漢字、COMMENT 是帶聲調个原始音節碼（spelling_hints）。
 --   過濾器拿 COMMENT 按正字法折成拼音文，擔 TEXT 搭佢互換：
 --   輸出＝拼音文，註釋＝漢字。聲調搭小撇全從原始碼即時計算。
+--
+-- 句首自動大寫、詞間自動空格、誤按空格自動糾錯、標點前回吃空格
+-- 均已交由小鳶輸入法宿主層實現，本組件專注於大小寫還原、正字法轉換
+-- 以及 U+0027 小撇（'）參與輸入與選詞聯想。
 
 local M = {}
 
--- ============ 大小寫記憶 ============
--- 用戶實際敲鍵个原大小寫串，搭 context.input 逐字對齊。
--- 祇有長度搭內容（小寫化後）完全吻合辰光纔好用於還原大小寫。
+-- ============ 大小寫與小撇精確輸入跟蹤 ============
+-- orig_input 記錄用戶實際輸入串（保留大小寫與正字法/分隔小撇 '）。
+-- expected_inp 記錄對應 Rime context.input 應該長啥樣。
+-- orig_spans[k] = { s, e } 記錄 expected_inp 第 k 個字節對應 orig_input 的 [s, e] 區間。
+-- 例：
+--   輸入 'Ciba  → orig_input="'Ciba", expected_inp="ciba", orig_spans={{1,2},{3,3},{4,4},{5,5}}
+--   輸入 m'ehau → orig_input="m'ehau", expected_inp="mehau", orig_spans={{1,2},{3,3},{4,4},{5,5},{6,6}}
+--   輸入 chi'ci → orig_input="chi'ci", expected_inp="chi'ci", 逐字 1:1 對應
 local orig_input = ''
+local expected_inp = ''
+local orig_spans = {}
 
-local function orig_valid(inp)
-  return #orig_input == #inp and orig_input:lower() == inp
+local function clear_tracking()
+  orig_input = ''
+  expected_inp = ''
+  orig_spans = {}
 end
 
--- 每趟按鍵前先對齊：回退鍵縮短就截斷（保留已知字形），
--- 前綴上屏等失聯就以小寫重建，之後新敲个字母繼續跟蹤。
+local function rebuild_1to1(inp)
+  orig_input = inp
+  expected_inp = inp
+  orig_spans = {}
+  for i = 1, #inp do
+    orig_spans[i] = { i, i }
+  end
+end
+
 local function resync(inp)
   if inp == '' then
-    orig_input = ''
-  elseif #orig_input >= #inp and orig_input:lower():sub(1, #inp) == inp then
-    orig_input = orig_input:sub(1, #inp)
+    clear_tracking()
+  elseif inp == expected_inp and #orig_spans == #inp then
+    return
+  elseif #expected_inp > #inp and expected_inp:sub(1, #inp) == inp and #orig_spans >= #inp then
+    expected_inp = inp
+    for i = #inp + 1, #orig_spans do
+      orig_spans[i] = nil
+    end
+    local last_e = orig_spans[#inp] and orig_spans[#inp][2] or #inp
+    orig_input = orig_input:sub(1, last_e)
   else
-    orig_input = inp
+    rebuild_1to1(inp)
   end
+end
+
+local function slice_orig(inp, start_0, end_0)
+  if expected_inp == inp and #orig_spans == #inp
+      and start_0 >= 0 and end_0 > start_0 and end_0 <= #inp then
+    local sp_s = orig_spans[start_0 + 1]
+    local sp_e = orig_spans[end_0]
+    if sp_s and sp_e then
+      return orig_input:sub(sp_s[1], sp_e[2])
+    end
+  end
+  return inp:sub(start_0 + 1, end_0)
+end
+
+local function confirmed_pos(ctx)
+  local ok, pos = pcall(function()
+    return ctx.composition:toSegmentation():get_confirmed_position()
+  end)
+  if ok and type(pos) == 'number' then
+    return pos
+  end
+  return 0
+end
+
+local function is_sonorant_initial(s)
+  local l = s:lower()
+  return l == 'm' or l == 'n' or l == 'l' or l == 'gn'
 end
 
 -- ============ 蘇滬混合腔拼音文正字法 ============
@@ -204,308 +259,193 @@ local function apply_case(out, typed)
   return out
 end
 
--- ============ 詞間空格（前導式＋預輸入提示）＋句首自動大寫 ============
--- 架構（v1.9）：選詞後向組編區推入一隻空格（push_input(' ')）。
--- 迭隻空格一物兩用：
---   1. 預輸入提示——組編框裏向看得見一隻空格符號，提醒用戶
---      「有隻空格待輸入，下個詞辰光自動上屏」；
---   2. 佢本生就是詞間分隔空格——下個詞个字母跟拉佝後頭進
---      組編區，上屏辰光一道出去（' word2）。
--- 標點打下去：清脫指示空格，標點緊貼詞後（word1,）；
--- 誤打空格也拉指示裏向，一道清脫（自動修正）；
--- 回車：清脫（行末弗留）；手動再敲空格：再挂一隻（多格距離）。
--- 句首自動大寫：會話起始、句末標點（. ! ?）、回車之後，下一詞
--- 首字母自動大寫；用戶親自敲个大寫永遠優先。
-local cap_next = true
--- 點選候選（手機候選欄／鼠標）走 API 直選，弗產按鍵事件，處理器
--- 攔弗著。辦法：每趟按鍵開頭對 commit_history 檢查「未經處理个
--- 提交」（type 弗是 thru 个新記錄），補推指示空格。
-local last_hist_text = nil
-local ext_pending = false
-local cap_lock = false
--- 粘滯 Shift：Shift 按下事件（安卓 Trime 个 Shift 係單獨一記鍵，
--- 字母本生弗帶掩碼）掛个記號，下一隻字母鍵按大寫處理
-local shift_armed = false
--- 自最近句首點以來，本方案發出到正文个字符數：
--- 退格刪到 0，就等於回到句首，重新打開自動大寫
-local chars_since_start = 0
-
--- 標點鍵：其後欠一隻空格
+-- 組編中遇到半角標點鍵（除開小撇 ' 與數字/字母/空格）時，
+-- 先自動確認當前詞上屏，再交還前端提交標點。
 local PUNCT_KEYS = {
-  [44] = true,  -- ,
-  [46] = true,  -- .
-  [59] = true,  -- ;
-  [58] = true,  -- :
-  [33] = true,  -- !
-  [63] = true,  -- ?
-  [47] = true,  -- /
-  [39] = true,  -- '
+  [33] = true, [34] = true, [35] = true, [36] = true, [37] = true, [38] = true,
+  [40] = true, [41] = true, [42] = true, [43] = true, [44] = true, [45] = true,
+  [46] = true, [47] = true, [58] = true, [59] = true, [60] = true, [61] = true,
+  [62] = true, [63] = true, [64] = true, [91] = true, [92] = true, [93] = true,
+  [94] = true, [95] = true, [96] = true, [123] = true, [124] = true, [125] = true,
+  [126] = true,
 }
 
--- 修飾層標點：安卓 Trime 个 ?! 等係 「Shift+符號」送个
--- （? = Shift+/，! = Shift+1），keycode 係下層字符。
-local SHIFT_PUNCT = {
-  [49] = '!', [50] = '@', [51] = '#', [52] = '$', [53] = '%',
-  [54] = '^', [55] = '&', [56] = '*', [57] = '(', [48] = ')',
-  [45] = '_', [61] = '+', [91] = '{', [93] = '}', [92] = '|',
-  [59] = ':', [39] = '"', [44] = '<', [46] = '>', [47] = '?',
-  [96] = '~',
-}
-
--- 按鍵解析出來个標點字符；弗係標點就 nil
-local function punct_char(key, kc)
-  if key:shift() and SHIFT_PUNCT[kc] then
-    return SHIFT_PUNCT[kc]
-  end
-  if PUNCT_KEYS[kc] then
-    return string.char(kc)
-  end
-  return nil
-end
-
--- 標點引擎親手上屏：清脫組編區（弗留殘餘指示空格），再 push
--- 標點本體並 commit——同選候選同一條路。弗好交畀前端 kRejected：
--- 安卓 Trime 對弗喫个鍵處理各樣，句讀會插到組編區前頭（光標
--- 跑到標點左邊），Shift 層个 ?! 干脆弗插、賸落个指示空格倒上屏。
-local function commit_punct(ctx, ch)
-  pcall(function()
-    ctx:clear()
-    ctx:push_input(ch)
-    ctx:commit()
-  end)
-  log.info('lumozy punct [' .. ch .. ']')
-  chars_since_start = chars_since_start + 1
-  last_hist_text = ch
-  ext_pending = true            -- 下個詞照樣前導空格
-  if not cap_lock then
-    cap_next = false
+-- ============ 獨立撇號翻譯器 ============
+-- 用戶單敲 U+0027 小撇（'）進入組編時提供候選「'」，
+-- 後續再敲字母則無縫切換為詞首第 1 調小撇前綴聯想。
+function M.apos_translator(input, seg, env)
+  if input == "'" and seg:has_tag('lumozy_apos') then
+    local c = Candidate('punct', seg.start, seg._end, "'", '')
+    c.preedit = "'"
+    yield(c)
   end
 end
 
--- 選詞之後个共同收尾：記字符數、關句首大寫（句末鍵当次除外）、
--- 推入「待輸入空格」指示（佢就是下個詞个分隔空格）。
--- 全部親手做，弗依賴通知。
-local function after_commit(ctx)
-  pcall(function()
-    local e = ctx.commit_history:back()
-    if e and e.text then
-      chars_since_start = chars_since_start + #e.text
-      last_hist_text = e.text
-    end
-  end)
-  if not cap_lock then
-    cap_next = false
-  end
-  -- 組編區還有剩餘輸入（分段選擇）辰光弗好挂指示空格——
-  -- push_input 會接拉尾巴，壞脫後頭个輸入；分隔空格改由
-  -- 過濾器拉非末段候選文本尾部補。
-  pcall(function()
-    if ctx.input == '' then
-      ctx:push_input(' ')
-    end
-  end)
-end
-
--- ============ 處理器：選詞收尾＋標點記賬＋大寫轉小寫 ============
--- 排拉 recognizer 前（q/x 反查鍵搶弗著）、speller 前
--- （大寫鍵必須先轉小寫再進組編區）。
+-- ============ 處理器：大小寫還原＋小撇輸入＋組編收尾 ============
+-- 排拉 recognizer 之前（q/x 反查之前）、speller 之前
+-- （大寫鍵必須先轉成小寫再進組編區）。
 function M.case_processor(key, env)
-  if key:release() or key:ctrl() or key:alt() or key:super() or key:caps() then
+  if key:release() or key:ctrl() or key:alt() or key:super() then
     return 2  -- kNoop
   end
-  -- 修飾鍵本生（Shift/Ctrl/Alt/Meta/Super 按下）：完全弗理。
-  -- 弗然會落到底下个 ext_pending = false——按住 Shift 輸大寫辰光，
-  -- Shift 按下事件恰好拿「點選提交後待補个前導空格」清脫，
-  -- 兩輪選詞之間个空格就嘸脫哉。
   local mkc = key.keycode
   if mkc >= 0xFFE1 and mkc <= 0xFFEE then
-    -- Shift 按下：記「粘滯 Shift」（釋放弗清，先按後放再敲字母
-    -- 也算）；其餘修飾鍵弗理
-    if not key:release() and (mkc == 0xFFE1 or mkc == 0xFFE2) then
-      shift_armed = true
-    end
+    return 2  -- 修飾鍵本身不攔截
+  end
+
+  local ctx = env.engine.context
+  if ctx:get_option('ascii_mode') then
     return 2
   end
-  -- 本記鍵喫脫粘滯記號（ 衹作用一記字母；標點、空格、退格儕算清）
-  local sticky = shift_armed
-  shift_armed = false
-  local ctx = env.engine.context
-  local inp = ctx.input
 
   -- 註釋漢字恆用吳語漢字檔（開關已從菜單刪脫，此地強制開）
   if not ctx:get_option('varients_wy') then
     ctx:set_option('varients_wy', true)
   end
 
-  -- 外部提交檢測：commit_history 出現新个非 thru 記錄＝有隻
-  -- 提交（點選候選等）繞過了處理器，記賬並挂起「下詞前導空格」。
-  -- thru＝引擎記錄个未處理按鍵（如直通標點），弗是提交，弗理。
-  do
-    local ok, ext = pcall(function()
-      local h = ctx.commit_history
-      if h:empty() then
-        last_hist_text = nil
-        return nil
-      end
-      local r = h:back()
-      if r.type == 'thru' then return nil end
-      if r.text == '' or r.text == last_hist_text then return nil end
-      return r.text
-    end)
-    if ok and ext then
-      last_hist_text = ext
-      chars_since_start = chars_since_start + #ext
-      if not cap_lock then
-        cap_next = false
-      end
-      ext_pending = true
-      log.info('lumozy ext-commit [' .. ext .. ']')
-    end
+  local inp = ctx.input or ''
+  resync(inp)
+
+  -- 符號查詢（/xx）與 q/x 反查：原樣放行
+  if inp:sub(1, 1) == '/' or inp:match("^q[a-z']*$") or inp:match('^[x][hspnz]*$') then
+    return 2
   end
 
   local kc = key.keycode
-  log.info('lumozy enter v1.12.9 kc=' .. kc .. ' inp=[' .. inp ..
-    '] cap=' .. tostring(cap_next))
 
-  -- 句末檢測：. ! ?、回車 → 下一詞首字母大寫
-  -- （本鍵当次个上屏弗清 cap_next，故設 cap_lock）
-  cap_lock = false
-  local pch = punct_char(key, kc)
-  if pch == '.' or pch == '!' or pch == '?' or kc == 13 or kc == 0xFF0D then
-    cap_next = true
-    cap_lock = true
-    chars_since_start = 0
+  -- 退格鍵：精確退除附著在首音節或首字母上的正字法小撇
+  if kc == 0xFF08 and inp ~= '' and ctx.caret_pos == #inp then
+    if orig_input:sub(-1) == "'" and expected_inp:sub(-1) ~= "'" and #orig_spans > 0 then
+      orig_input = orig_input:sub(1, -2)
+      orig_spans[#orig_spans][2] = orig_spans[#orig_spans][2] - 1
+      pcall(function() ctx:refresh_non_confirmed_composition() end)
+      return 1
+    elseif #expected_inp == 1 and orig_input:sub(1, 1) == "'" and expected_inp ~= "'" then
+      orig_input = "'"
+      expected_inp = "'"
+      orig_spans = { { 1, 1 } }
+      pcall(function()
+        ctx:clear()
+        ctx:push_input("'")
+      end)
+      return 1
+    end
+    return 2
   end
-  -- 組編中个「'」＝同文（tongwenfeng）主題組編中个 Shift 鍵
-  -- （`composing: delimiter`，發个係分詞符弗係 Shift）——就地
-  -- 征用：弗上屏，改掛「下一隻字母大寫」粘滯記號。本方案輸入
-  -- 從弗需要小撇（正字法个撇由過濾器自動加），西文模式除外
-  --（彼搭 ' 係真撇號）。組編區空个 ' 照舊按標點上屏。
-  if kc == 39 and inp ~= '' and not ctx:get_option('ascii_mode') then
-    shift_armed = true
+
+  -- U+0027 小撇鍵（未帶 Shift）：永遠參與拼音文輸入與選詞聯想
+  if kc == 39 and not key:shift() then
+    if ctx.caret_pos ~= #inp then
+      return 2
+    end
+    if inp == '' then
+      orig_input = "'"
+      expected_inp = "'"
+      orig_spans = { { 1, 1 } }
+      pcall(function() ctx:push_input("'") end)
+      return 1
+    elseif inp == "'" then
+      -- 連按兩次 '：先上屏當前 '，再開始新的 '
+      pcall(function()
+        ctx:confirm_current_selection()
+        if ctx.input ~= '' then ctx:commit() end
+      end)
+      orig_input = "'"
+      expected_inp = "'"
+      orig_spans = { { 1, 1 } }
+      pcall(function() ctx:push_input("'") end)
+      return 1
+    end
+
+    local conf = confirmed_pos(ctx)
+    local seg_orig = (conf == 0) and orig_input or slice_orig(inp, conf, #inp)
+    if orig_input:sub(-1) == "'" then
+      return 1  -- 忽略重複小撇
+    end
+    local last_part = seg_orig:match("([^']*)$") or seg_orig
+    if last_part ~= '' and is_sonorant_initial(last_part) and #orig_spans > 0 then
+      -- m'/n'/l'/gn'（如 m'ehau, gn'iu）：附著拉 expected_inp 末字節上，不切斷 Rime 音節
+      orig_input = orig_input .. "'"
+      orig_spans[#orig_spans][2] = orig_spans[#orig_spans][2] + 1
+      pcall(function() ctx:refresh_non_confirmed_composition() end)
+      return 1
+    else
+      -- 詞內音節分隔（如 chi'ciba, si'an）：推入 Rime 分隔符並記錄
+      orig_input = orig_input .. "'"
+      expected_inp = expected_inp .. "'"
+      orig_spans[#orig_spans + 1] = { #orig_input, #orig_input }
+      pcall(function() ctx:push_input("'") end)
+      return 1
+    end
+  end
+
+  -- 拉丁字母鍵（A-Z / a-z）
+  local is_letter = (kc >= 65 and kc <= 90) or (kc >= 97 and kc <= 122)
+  if is_letter then
+    local is_upper = (kc >= 65 and kc <= 90)
+      or ((key:shift() or key:caps()) and kc >= 97 and kc <= 122)
+    local ch_low = string.lower(string.char(kc))
+    local ch_orig = is_upper and string.upper(ch_low) or ch_low
+
+    if inp == "'" then
+      -- 從孤立小撇 "'" 無縫過渡成詞首 1 調小撇前綴（例如 'c / 'C）
+      orig_input = "'" .. ch_orig
+      expected_inp = ch_low
+      orig_spans = { { 1, 2 } }
+      pcall(function()
+        ctx:clear()
+        ctx:push_input(ch_low)
+      end)
+      return 1
+    elseif ctx.caret_pos == #inp then
+      orig_input = orig_input .. ch_orig
+      expected_inp = expected_inp .. ch_low
+      orig_spans[#orig_spans + 1] = { #orig_input, #orig_input }
+      if is_upper then
+        pcall(function() ctx:push_input(ch_low) end)
+        return 1
+      end
+      return 2
+    end
+    return 2
+  end
+
+  -- 組編中遇到符號（非空格、非小撇、非數字、非退格回車）：確認當前詞後交給宿主處理標點
+  if inp ~= '' and PUNCT_KEYS[kc] then
+    pcall(function() ctx:confirm_current_selection() end)
+    if (ctx.input or '') == '' then
+      clear_tracking()
+      return 0  -- kRejected：由宿主 Android 服務接收並處理標點回吃/自動空格
+    end
+    return 0
+  end
+
+  return 2
+end
+
+-- ============ 小撇候選分級匹配 ============
+-- tier 1: 拼音文前綴精確吻合輸入（包含小撇與字母順序）
+-- tier 2: 簡拼/模糊拼寫但正字法小撇位置吻合（或詞中含小撇）
+-- tier 0: 不符合小撇規則
+local function apos_tier(r_lower, typed_lower, ortho_prefix, has_apos)
+  if not has_apos then return 1 end
+  local r_cmp = r_lower:gsub(' ', '')
+  if r_cmp:sub(1, #typed_lower) == typed_lower then
     return 1
   end
-  -- 組編區裏衹有「待輸入空格」指示个場化：
-  --   標點 → 清脫指示（含誤打个），標點緊貼詞後再上屏
-  --   回車 → 清脫，原始換行
-  --   空格 → 再挂一隻（多格距離）
-  --   退格 → 編輯器自然刪脫一隻指示空格
-  --   字母 → 落下去正常進組編，指示空格隨詞一道上屏
-  local spaces_only = inp ~= '' and inp:match('^%s*$') ~= nil
-  if spaces_only then
-    if kc == 0xFF08 then
-      -- 退格刪指示空格：同步遞減字符計數（弗然「刪光可見詞」
-      -- 之後計數還賸一截，重輸弗會恢復句首大寫）
-      chars_since_start = chars_since_start - 1
-      if chars_since_start < 0 then
-        chars_since_start = 0
-      end
-      if chars_since_start == 0 then
-        cap_next = true
-      end
-      return 2  -- 編輯器自然刪脫一隻空格
-    end
-    if pch then
-      commit_punct(ctx, pch)  -- 清脫指示空格，標點緊貼詞後上屏
-      return 1
-    elseif kc == 13 or kc == 0xFF0D then
-      pcall(function() ctx:clear() end)
+  if ortho_prefix then
+    if r_cmp:sub(1, #ortho_prefix) == ortho_prefix then
       return 2
-    elseif kc == 32 then
-      pcall(function() ctx:push_input(' ') end)
-      return 1
     end
-    -- 別个鍵（字母、退格、數字等）落下去正常處理
+    return 0
   end
-
-  -- 標點：引擎親手上屏（弗交畀前端 kRejected——安卓 Trime 對
-  -- 弗喫个鍵處理各樣：句讀插到組編區前頭、Shift 層 ?! 弗插）。
-  -- 組編中有詞就先擔詞上屏，再上標點；還有剩餘輸入就弗喫鍵，
-  -- 照舊交畀前端（分段選詞个罕見場化）。
-  if pch then
-    if inp ~= '' then
-      local ok = ctx:confirm_current_selection()
-      log.info('lumozy punct confirm=' .. tostring(ok))
-      -- 記賬（弗挂指示空格：標點馬上跟牢上屏）
-      pcall(function()
-        local e = ctx.commit_history:back()
-        if e and e.text and e.text ~= last_hist_text then
-          chars_since_start = chars_since_start + #e.text
-          last_hist_text = e.text
-        end
-      end)
-      if not cap_lock then
-        cap_next = false
-      end
-    end
-    if ctx.input == '' then
-      commit_punct(ctx, pch)
-      return 1
-    end
-    return 0  -- kRejected（剩餘輸入弗動）
-  end
-
-  -- 數字鍵選詞：弗攔，交畀 rime 个 selector——佢按「當前頁第幾個」
-  -- 定位。弗好自家調 ctx:select(n)：librime 个 Select 用全局序號，
-  -- 翻頁之後選會揀錯候選（整句候選一記頭上屏，剩餘部分廢脫）。
-  -- 點選／數字選詞个提交由下頭个外部提交檢測補記賬。
-
-  -- 空格鍵：組編中＝選詞（立即完成＋挂指示空格）；
-  -- 非組編＝直通，用戶手動加个真實空格。
-  if kc == 32 then
-    if inp ~= '' then
-      local ok = ctx:confirm_current_selection()
-      log.info('lumozy space confirm=' .. tostring(ok))
-      after_commit(ctx)
-      return 1
-    end
+  -- 詞中分隔小撇（如 chi'ciba）：同時兼容原串與無分隔比較
+  local typed_no_apos = typed_lower:gsub("'", '')
+  local r_no_apos = r_cmp:gsub("'", '')
+  if r_cmp:find("'", 1, true) and r_no_apos:sub(1, #typed_no_apos) == typed_no_apos then
     return 2
   end
-
-  -- 非組編退格：正文删一隻字符；刪到句首點＝回到句首，
-  -- 重新打開自動大寫
-  if kc == 0xFF08 and inp == '' then
-    chars_since_start = chars_since_start - 1
-    if chars_since_start <= 0 then
-      chars_since_start = 0
-      cap_next = true
-    end
-    return 2
-  end
-
-  resync(inp)
-  if inp:sub(1, 1) == '/' then
-    return 2  -- 符號查詢段（/xx），照原樣處理
-  end
-  local is_word_key = (kc >= 65 and kc <= 90)
-    or (kc >= 97 and kc <= 122)
-  if is_word_key then
-    -- 點選提交之後个頭一隻字母：補推指示空格（分隔隨詞上屏）。
-    -- 補完要刷新 inp——底下 caret 檢查用个還是按鍵開頭个舊值，
-    -- 弗刷新就會誤判「光標弗拉末尾」擔大寫鍵放行到鏈尾，畀
-    -- express_editor 个 DirectCommit 擔剛補个空格當正文提交脫。
-    if ext_pending and inp == '' then
-      pcall(function() ctx:push_input(' ') end)
-      ext_pending = false
-      orig_input = ' '
-      inp = ctx.input
-    end
-    -- 大寫：A–Z 鍵碼；或者 Shift＋小寫鍵碼——安卓 Trime 粘滯
-    -- Shift 送个是大寫意圖＋小寫鍵碼＋Shift 掩碼
-    if kc >= 65 and kc <= 90
-        or ((key:shift() or sticky) and kc >= 97 and kc <= 122) then
-      if ctx.caret_pos ~= #inp then return 2 end
-      local up = string.upper(string.char(kc))
-      orig_input = (orig_valid(inp) and orig_input or inp) .. up
-      ctx:push_input(string.lower(up))
-      return 1  -- kAccepted
-    elseif kc >= 97 and kc <= 122 or (kc == 39 and inp ~= '') then  -- a–z、'
-      if ctx.caret_pos ~= #inp then return 2 end
-      orig_input = (orig_valid(inp) and orig_input or inp) .. string.char(kc)
-    end
-  end
-  ext_pending = false
-  return 2
+  return 0
 end
 
 -- ============ 過濾器：漢字候選 ⇄ 拼音文互換 ============
@@ -515,18 +455,83 @@ end
 function M.romazy_filter(input, env)
   local ctx = env.engine.context
   local inp = ctx.input or ''
-  local skip_all = inp:match('^q[a-z\']*$') ~= nil
+  resync(inp)
+
+  local skip_all = inp:match("^q[a-z']*$") ~= nil
     or inp:match('^x[hspnz]*$') ~= nil
-  local orig = orig_valid(inp) and orig_input or inp
+    or inp == "'"
   -- 註釋開關：有註釋＝拼音文＋漢字；無註釋＝淨拼音文，
   -- 拼音文相同个候選合併成一條
   local show_comment = true
   pcall(function()
-    -- rime 開關是布爾：false＝第一狀態（有註釋），true＝第二（無）
     if ctx:get_option('lumozy_comment') then
       show_comment = false
     end
   end)
+
+  -- 根據當前第一段輸入判定是否啓動小撇聯想優先排序
+  local conf = confirmed_pos(ctx)
+  local active_orig = (not skip_all and inp ~= '') and slice_orig(inp, conf, #inp) or ''
+  local active_lower = active_orig:lower()
+  local ortho_prefix = active_lower:match("^'")
+    or active_lower:match("^gn'")
+    or active_lower:match("^[mnl]'")
+  local has_apos = active_lower:find("'", 1, true) ~= nil
+
+  local fallback = {}
+  local FALLBACK_LIMIT = 30
+  local NON_MATCH_LIMIT = 250
+  local yielded_matches = 0
+  local non_match_scanned = 0
+  local passthrough = false
+
+  local delim_window = {}
+  local DELIM_WINDOW_LIMIT = 40
+  local delim_flushed = false
+
+  local function flush_delim_window()
+    if delim_flushed then return end
+    delim_flushed = true
+    for _, item in ipairs(delim_window) do
+      if item.tier >= 1 then yield(item.cand) end
+    end
+    for _, item in ipairs(delim_window) do
+      if item.tier == 0 then yield(item.cand) end
+    end
+    delim_window = {}
+  end
+
+  local function emit_candidate(cand, tier)
+    if not has_apos or skip_all or passthrough then
+      yield(cand)
+      return
+    end
+    if ortho_prefix then
+      if tier >= 1 then
+        yielded_matches = yielded_matches + 1
+        yield(cand)
+      else
+        non_match_scanned = non_match_scanned + 1
+        if #fallback < FALLBACK_LIMIT then
+          fallback[#fallback + 1] = cand
+        end
+        if yielded_matches == 0 and non_match_scanned >= NON_MATCH_LIMIT then
+          passthrough = true
+          for _, fc in ipairs(fallback) do yield(fc) end
+          fallback = {}
+        end
+      end
+    else
+      if not delim_flushed then
+        delim_window[#delim_window + 1] = { cand = cand, tier = tier }
+        if #delim_window >= DELIM_WINDOW_LIMIT then
+          flush_delim_window()
+        end
+      else
+        yield(cand)
+      end
+    end
+  end
 
   local seen = {}
   for cand in input:iter() do
@@ -535,19 +540,18 @@ function M.romazy_filter(input, env)
       local ok, g = pcall(function() return cand:get_genuine() end)
       if ok and g then code = g.comment or '' end
     end
-    -- 特事特辦（弗改字音表）：
-    --   ① 字音表裏「丼」个 don 嘸聲調 → 按 don2 处理，照常出拼音文
-    --      （單字 `don` 搭組詞/句子候選裏个音節 `gnieu2'don` 儕算；
-    --       %f frontier 保證弗會碰着 don2 本生）
-    --   ② 符號條目「%」个 pheqsen → 「%」本體搭拼音文兩條候選並列
     if not skip_all then
       code = code:gsub('%f[%a]don%f[^%a%d]', 'don2')
     end
+
+    local typed_full = slice_orig(inp, cand.start, cand._end)
+    local typed_lower = typed_full:lower()
+    local cand_ortho = typed_lower:match("^'")
+      or typed_lower:match("^gn'")
+      or typed_lower:match("^[mnl]'")
+    local cand_has_apos = typed_lower:find("'", 1, true) ~= nil
+
     if not skip_all and (cand.text or '') == '%' and code == 'pheqsen' then
-      local typed_full = orig:sub(cand.start + 1, cand._end)
-      local prefix_blank = inp:sub(1, cand.start):match('^%s*$') ~= nil
-      local auto_cap = cap_next and prefix_blank and typed_full ~= ''
-        and typed_full == typed_full:lower()
       local pe = typed_full ~= '' and typed_full or cand.preedit
       local k1 = '%\1pheqsen'
       if not seen[k1] then
@@ -555,27 +559,29 @@ function M.romazy_filter(input, env)
         local c1 = Candidate(cand.type, cand.start, cand._end, '%',
                              (show_comment and 'pheqsen' or ''))
         c1.preedit = pe
-        yield(c1)
+        emit_candidate(c1, 0)
       end
       local r0 = 'pheqsen'
       local k2 = show_comment and (r0 .. '\1%') or r0
       if not seen[k2] then
         seen[k2] = true
+        local tier = apos_tier(r0, typed_lower, cand_ortho, cand_has_apos)
         local r = apply_case(r0, typed_full)
-        if auto_cap then
-          r = r:gsub('[a-z]', string.upper, 1)
-        end
         local seg_sep = (cand._end < #inp) and ' ' or ''
         local c2 = Candidate(cand.type, cand.start, cand._end, r .. seg_sep,
                              (show_comment and '%' or ''))
         c2.preedit = pe
-        yield(c2)
+        emit_candidate(c2, tier)
       end
     elseif skip_all or not is_code(code) then
       local key = (cand.text or '') .. '\1' .. code
       if not seen[key] then
         seen[key] = true
-        yield(cand)
+        if inp == "'" and (cand.text or '') == "'" then
+          yield(cand)
+        else
+          emit_candidate(cand, 0)
+        end
       end
     else
       local hanzi = cand.text
@@ -585,10 +591,7 @@ function M.romazy_filter(input, env)
         bare[i] = s:gsub('[1-8]$', '')
         tone[i] = tonumber(s:match('[1-8]$') or '')
       end
-      -- 敲入字母（該候選覆蓋个區間，保留大小寫，淨留字母）
-      local typed_full = orig:sub(cand.start + 1, cand._end)
       local t = (typed_full:gsub('[^%a]', '')):lower()
-      -- 逐音節揀原式／變體式；敲弗落（簡拼、容差）就原式
       local chosen = match_variant(bare, t)
       for i, b in ipairs(bare) do
         if not chosen or not chosen[i] then
@@ -597,27 +600,18 @@ function M.romazy_filter(input, env)
         end
       end
 
-      -- 分詞：句子候選按組件劃組，連續單字組件併作一個詞組
-      -- （一眼詞敲進來、詞典裏嘸該讀音組合个場化），
-      -- 多字詞典詞條各自成詞，詞搭詞之間空開。
-      -- 注意：simplifier 會擔句子候選包成 shadow，to_sentence
-      -- 必須對 get_genuine() 拆出來个本尊調。
       local counts = nil
       local target = cand
-      local ok_g, genuine =
-        pcall(function() return cand:get_genuine() end)
+      local ok_g, genuine = pcall(function() return cand:get_genuine() end)
       if ok_g and genuine then target = genuine end
       local ok_s, sent = pcall(function() return target:to_sentence() end)
       if ok_s and sent then
-        local ok_e, comps =
-          pcall(function() return sent.entrys end)
+        local ok_e, comps = pcall(function() return sent.entrys end)
         if ok_e and type(comps) == 'table' and #comps > 0 then
           local run, total, good = 0, 0, true
           counts = {}
           for _, comp in ipairs(comps) do
-            local ok_t, ctext =
-              pcall(function() return comp.text end)
-            -- 漢字 text 个 # 是字節數，必須用 utf8.len 數字符
+            local ok_t, ctext = pcall(function() return comp.text end)
             local n = (ok_t and ctext) and (utf8.len(ctext) or 0) or 0
             if n <= 0 then good = false; break end
             if n == 1 then
@@ -653,12 +647,10 @@ function M.romazy_filter(input, env)
       end
       local rom = #groups > 0 and rom_of(groups) or nil
 
-      -- 首字同字母異調：補出帶弗同小撇个變體行
       local roms = {}
       if rom then
         roms[#roms + 1] = rom
-        local h0 = hanzi ~= '' and
-          hanzi:sub(1, utf8.offset(hanzi, 2) - 1) or ''
+        local h0 = hanzi ~= '' and hanzi:sub(1, utf8.offset(hanzi, 2) - 1) or ''
         for _, t2 in ipairs(first_char_alt_tones(h0, bare[1], tone[1])) do
           local g2 = {}
           for i, g in ipairs(groups) do g2[i] = g end
@@ -668,26 +660,13 @@ function M.romazy_filter(input, env)
         end
       end
 
-      -- 句首自動大寫：淨對「組編區首段」生效（前綴衹有空格），
-      -- 且用戶全程敲小寫（親自敲个大寫永遠優先）。
-      -- 分段選詞辰光後續各段弗好也大寫。
-      local prefix_blank = inp:sub(1, cand.start):match('^%s*$') ~= nil
-      local auto_cap = cap_next and prefix_blank and typed_full ~= ''
-        and typed_full == typed_full:lower()
-      -- 分段選擇：本候選弗喫完整个輸入（後頭還有剩餘），
-      -- 即「詞之一」，上屏文本尾部補一隻空格——敲四段選四次
-      -- 就出三隻空格，即四個詞。
       local seg_sep = (cand._end < #inp) and ' ' or ''
-      for ri, r in ipairs(roms) do
-        -- 有註釋：同樣拼音文弗同漢字各自成條；
-        -- 無註釋：拼音文相同就合併（key 淨用拼音文）
+      for _, r in ipairs(roms) do
         local key = show_comment and (r .. '\1' .. hanzi) or r
         if not seen[key] then
           seen[key] = true
+          local tier = apos_tier(r:lower(), typed_lower, cand_ortho, cand_has_apos)
           r = apply_case(r, typed_full)
-          if auto_cap then
-            r = r:gsub('[a-z]', string.upper, 1)
-          end
           local nc = Candidate(cand.type, cand.start, cand._end,
                                r .. seg_sep,
                                (show_comment and hanzi or ''))
@@ -696,13 +675,23 @@ function M.romazy_filter(input, env)
           else
             nc.preedit = cand.preedit
           end
-          yield(nc)
+          emit_candidate(nc, tier)
         end
       end
       if not rom and not seen[(cand.text or '') .. '\1' .. hanzi] then
         seen[(cand.text or '') .. '\1' .. hanzi] = true
-        yield(cand)
+        emit_candidate(cand, 0)
       end
+    end
+  end
+
+  if has_apos and not skip_all and not passthrough then
+    if ortho_prefix then
+      for _, fc in ipairs(fallback) do
+        yield(fc)
+      end
+    else
+      flush_delim_window()
     end
   end
 end

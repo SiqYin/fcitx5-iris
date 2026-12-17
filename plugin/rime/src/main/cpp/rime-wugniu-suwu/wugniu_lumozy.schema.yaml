@@ -35,9 +35,8 @@ schema:
     * 一詞多音全部列出：人民 → zenmin、gninmin
     * u 韻變體音節同樣好敲，輸出保留變體：地圖 → didu、didou
     * 大寫字母正常識別，輸出保留對應大寫：BeqSian → BeqSian
-    * 智能空格：詞上屏後自動帶空格；後頭打逗號、句號等標點，
-      空格自動縮回（含誤打个空格也糾正）；退格撤銷待發空格
-    * 輸入弗需要聲調搭小撇，淨敲小寫字母就好
+    * 句首自動大寫、詞間自動空格、誤按空格糾錯、標點前回吃空格由小鳶輸入法宿主控制（可在 App 內獨立開關）
+    * 獨立 U+0027 小撇鍵（'）永久參與輸入與選詞聯想：如 'ciba、m'ehau、chi'ciba
 
     標點一律原始半角英文套（, . ; : ! ? 直通）。
     普通閒話反查撳 Q，筆畫反查撳 X（候選弗轉換，直接顯漢字搭吳拼註釋）。
@@ -76,6 +75,7 @@ engine:
     - punct_segmentor
     - fallback_segmentor
   translators:
+    - lua_translator@*lumozy*apos_translator
     - script_translator
     - reverse_lookup_translator
     - script_translator@sogou    # 共享搜狗詞庫
@@ -143,6 +143,7 @@ speller:
 recognizer:
   import_preset: default
   patterns:
+    lumozy_apos: "^'$"
     luna_pinyin: "^q[a-z']*$"
     stroke: "^x[hspnz]*$"
     # 預設 default.yaml 有 uppercase: "[A-Z][-'+_0-9A-Za-z]*$"

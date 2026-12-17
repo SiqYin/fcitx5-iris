@@ -37,7 +37,12 @@ data class IrisWuSettings(
     val siShu: Boolean = true,
     val uenAbbrev: Boolean = true,
     val uRhymeVariantIndex: Int = 4,
-    val spellingHints: Int = 1
+    val spellingHints: Int = 1,
+    val dedicatedApostropheKey: Boolean = true,
+    val lumozyAutoCap: Boolean = true,
+    val lumozyAutoSpace: Boolean = true,
+    val lumozySmartSpaceFix: Boolean = true,
+    val lumozyPunctEatSpace: Boolean = true
 ) {
     fun normalized(): IrisWuSettings = copy(
         defaultSchemaIndex = defaultSchemaIndex.coerceIn(0, 1),
@@ -45,14 +50,39 @@ data class IrisWuSettings(
         uRhymeVariantIndex = uRhymeVariantIndex.coerceIn(0, 4),
         spellingHints = spellingHints.coerceIn(0, 10)
     )
+
+    fun hasSameRimeConfig(other: IrisWuSettings): Boolean =
+        associationPinyin == other.associationPinyin &&
+            jianTuan == other.jianTuan &&
+            ganGuan == other.ganGuan &&
+            qiuQuan == other.qiuQuan &&
+            daDang == other.daDang &&
+            zouJiu == other.zouJiu &&
+            liLyu == other.liLyu &&
+            maMo == other.maMo &&
+            guoGuo == other.guoGuo &&
+            waMai == other.waMai &&
+            siShu == other.siShu &&
+            uenAbbrev == other.uenAbbrev &&
+            uRhymeVariantIndex == other.uRhymeVariantIndex &&
+            spellingHints == other.spellingHints
 }
 
 object IrisWuSettingsStore {
+    const val SCHEMA_NAME_SUWU = "吳語（混合腔）"
+    const val SCHEMA_NAME_LUMOZY = "吳語（拼音文）"
+
+    const val KEY_DEDICATED_APOSTROPHE = "irisWu.dedicatedApostropheKey"
+    const val KEY_LUMOZY_AUTO_CAP = "irisWu.lumozyAutoCap"
+    const val KEY_LUMOZY_AUTO_SPACE = "irisWu.lumozyAutoSpace"
+    const val KEY_LUMOZY_SMART_SPACE_FIX = "irisWu.lumozySmartSpaceFix"
+    const val KEY_LUMOZY_PUNCT_EAT_SPACE = "irisWu.lumozyPunctEatSpace"
+
     /** 键盘内可切换的两个吴语方案（顺序与 schema_list 一致） */
     val schemaIds = listOf("wugniu_suwu", "wugniu_lumozy")
 
     /** fcitx5-rime schema 菜单里对应的显示名（RimeSchemaList.name） */
-    val schemaDisplayNames = listOf("吳語（混合腔）", "吳語（拼音文）")
+    val schemaDisplayNames = listOf(SCHEMA_NAME_SUWU, SCHEMA_NAME_LUMOZY)
 
     /** 汉字标准七个选项的 Rime option 名（与 wugniu_suwu.schema.yaml 的 options 一一对应） */
     val chineseStandardOptionNames = listOf(
@@ -84,6 +114,14 @@ object IrisWuSettingsStore {
             FcitxApplication.getInstance().directBootAwareContext
         )
 
+    fun registerPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs().registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs().unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun load(): IrisWuSettings {
         val p = prefs()
         val def = IrisWuSettings()
@@ -103,7 +141,12 @@ object IrisWuSettingsStore {
             siShu = p.getBoolean(Keys.SI_SHU, def.siShu),
             uenAbbrev = p.getBoolean(Keys.UEN_ABBREV, def.uenAbbrev),
             uRhymeVariantIndex = p.getInt(Keys.U_RHYME_VARIANT_INDEX, def.uRhymeVariantIndex),
-            spellingHints = p.getInt(Keys.SPELLING_HINTS, def.spellingHints)
+            spellingHints = p.getInt(Keys.SPELLING_HINTS, def.spellingHints),
+            dedicatedApostropheKey = p.getBoolean(KEY_DEDICATED_APOSTROPHE, def.dedicatedApostropheKey),
+            lumozyAutoCap = p.getBoolean(KEY_LUMOZY_AUTO_CAP, def.lumozyAutoCap),
+            lumozyAutoSpace = p.getBoolean(KEY_LUMOZY_AUTO_SPACE, def.lumozyAutoSpace),
+            lumozySmartSpaceFix = p.getBoolean(KEY_LUMOZY_SMART_SPACE_FIX, def.lumozySmartSpaceFix),
+            lumozyPunctEatSpace = p.getBoolean(KEY_LUMOZY_PUNCT_EAT_SPACE, def.lumozyPunctEatSpace)
         ).normalized()
     }
 
@@ -130,6 +173,11 @@ object IrisWuSettingsStore {
             putBoolean(Keys.UEN_ABBREV, s.uenAbbrev)
             putInt(Keys.U_RHYME_VARIANT_INDEX, s.uRhymeVariantIndex)
             putInt(Keys.SPELLING_HINTS, s.spellingHints)
+            putBoolean(KEY_DEDICATED_APOSTROPHE, s.dedicatedApostropheKey)
+            putBoolean(KEY_LUMOZY_AUTO_CAP, s.lumozyAutoCap)
+            putBoolean(KEY_LUMOZY_AUTO_SPACE, s.lumozyAutoSpace)
+            putBoolean(KEY_LUMOZY_SMART_SPACE_FIX, s.lumozySmartSpaceFix)
+            putBoolean(KEY_LUMOZY_PUNCT_EAT_SPACE, s.lumozyPunctEatSpace)
             if (sessionDefaultsChanged) {
                 putLong(
                     Keys.SESSION_DEFAULTS_VERSION,

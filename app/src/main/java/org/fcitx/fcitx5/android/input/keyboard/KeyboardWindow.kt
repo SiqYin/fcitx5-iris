@@ -66,8 +66,16 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private lateinit var keyboardView: FrameLayout
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
+        val textKeyboard = TextKeyboard(context, theme).apply {
+            onManualCapsChangeListener = { capsState, wasAuto ->
+                service.onLumozyManualCapsChanged(capsState, wasAuto)
+            }
+            onAttachOrImeUpdateListener = {
+                service.onLumozyKeyboardAttachOrImeUpdate()
+            }
+        }
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme),
+            TextKeyboard.Name to textKeyboard,
             NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }
@@ -135,6 +143,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 }
                 windowManager.attachWindow(PickerWindow.Key.Symbol)
             }
+        }
+    }
+
+    fun setAutoCaps(enable: Boolean) {
+        if (currentKeyboardName == TextKeyboard.Name) {
+            (currentKeyboard as? TextKeyboard)?.setAutoCaps(enable)
         }
     }
 

@@ -204,6 +204,26 @@ class LanguageKey : KeyDef(
     )
 )
 
+class ApostropheKey(
+    percentWidth: Float = 0.1f,
+    variant: Variant = Variant.Alternative
+) : KeyDef(
+    Appearance.Text(
+        displayText = "'",
+        textSize = 23f,
+        percentWidth = percentWidth,
+        variant = variant,
+        viewId = R.id.button_apostrophe
+    ),
+    setOf(
+        Behavior.Press(KeyAction.ApostropheAction)
+    ),
+    arrayOf(
+        Popup.Preview("'"),
+        Popup.Keyboard.Preset("'", transformPunctuation = false)
+    )
+)
+
 class SpaceKey : KeyDef(
     Appearance.Text(
         displayText = " ",
