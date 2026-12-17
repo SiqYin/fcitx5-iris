@@ -9,8 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -20,13 +22,18 @@ import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.databinding.ActivityMainBinding
+import org.fcitx.fcitx5.android.input.update.UpdateChecker
+import org.fcitx.fcitx5.android.input.update.UpdateNotifier
 import org.fcitx.fcitx5.android.iriswu.IrisWuL10n
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.setup.SetupActivity
@@ -35,12 +42,19 @@ import org.fcitx.fcitx5.android.utils.parcelable
 import org.fcitx.fcitx5.android.utils.startActivity
 import splitties.dimensions.dp
 import splitties.views.topPadding
+import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
     private lateinit var navController: NavController
+
+    private var updateCheckJob: Job? = null
+    private var updateDialog: AlertDialog? = null
+    private var notificationPermissionDialog: AlertDialog? = null
+    private var lastUpdateActionAtMs: Long = 0L
+    private var pendingUpdateResult: UpdateChecker.Result? = null
 
     override fun attachBaseContext(newBase: Context) {
         val sysCfg = android.content.res.Resources.getSystem().configuration
@@ -140,7 +154,7 @@ class MainActivity : AppCompatActivity() {
             if (!needNotifications) return
             // always show a dialog to explain why we need notification permission,
             // regardless of `shouldShowRequestPermissionRationale(...)`
-            AlertDialog.Builder(this)
+            notificationPermissionDialog = AlertDialog.Builder(this)
                 .setIconAttribute(android.R.attr.alertDialogIcon)
                 .setTitle(R.string.notification_permission_title)
                 .setMessage(R.string.notification_permission_message)
@@ -150,6 +164,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 .setPositiveButton(R.string.grant_permission) { _, _ ->
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+                }
+                .setOnDismissListener {
+                    notificationPermissionDialog = null
+                    maybeShowPendingUpdateDialog()
                 }
                 .show()
         }
@@ -164,6 +182,66 @@ class MainActivity : AppCompatActivity() {
         if (requestCode != 0) return
         // do not ask again if user denied the request
         needNotifications = grantResults.getOrNull(0) == PackageManager.PERMISSION_GRANTED
+        if (needNotifications) {
+            pendingUpdateResult?.let { pushUpdateNotificationIfNeeded(it) }
+        }
+        maybeShowPendingUpdateDialog()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        checkAppUpdateOnOpen()
+    }
+
+    private fun checkAppUpdateOnOpen() {
+        if (SetupActivity.shouldShowUp()) return
+        updateCheckJob?.cancel()
+        updateCheckJob = lifecycleScope.launch {
+            val result = runCatching { UpdateChecker.fetchLatestAvailable() }.getOrNull() ?: return@launch
+            if (isFinishing || isDestroyed) return@launch
+            pendingUpdateResult = result
+            pushUpdateNotificationIfNeeded(result)
+            maybeShowPendingUpdateDialog()
+        }
+    }
+
+    private fun pushUpdateNotificationIfNeeded(result: UpdateChecker.Result) {
+        if (!UpdateChecker.shouldNotify(result.latestVersion)) return
+        if (!UpdateNotifier.canNotify()) return
+        runCatching {
+            UpdateNotifier.show(this, result.latestVersion, result.pageUrl)
+            UpdateChecker.markNotified(result.latestVersion)
+        }.onFailure { Timber.w(it, "failed to post app update notification") }
+    }
+
+    private fun maybeShowPendingUpdateDialog() {
+        if (isFinishing || isDestroyed) return
+        if (updateDialog?.isShowing == true || notificationPermissionDialog?.isShowing == true) return
+        if (lastUpdateActionAtMs > 0L && SystemClock.elapsedRealtime() - lastUpdateActionAtMs < 30_000L) return
+        val result = pendingUpdateResult ?: return
+        if (!UpdateChecker.shouldShowDialog(result.latestVersion)) return
+
+        val lang = IrisWuL10n.resolveLanguage(resources.configuration)
+        updateDialog = AlertDialog.Builder(this)
+            .setTitle(IrisWuL10n.updateDialogTitle(lang))
+            .setMessage(IrisWuL10n.updateDialogMessage(result.latestVersion, lang))
+            .setPositiveButton(IrisWuL10n.updateActionNow(lang)) { _, _ ->
+                lastUpdateActionAtMs = SystemClock.elapsedRealtime()
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.pageUrl)))
+                }.onFailure {
+                    Timber.w(it, "Failed to open release page")
+                }
+            }
+            .setNegativeButton(IrisWuL10n.updateActionLater(lang)) { _, _ ->
+                UpdateChecker.markDismissed(result.latestVersion)
+                UpdateNotifier.cancel(this)
+                pendingUpdateResult = null
+            }
+            .setOnDismissListener {
+                updateDialog = null
+            }
+            .show()
     }
 
     override fun onStop() {
@@ -171,6 +249,13 @@ class MainActivity : AppCompatActivity() {
             save()
         }
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        updateCheckJob?.cancel()
+        updateDialog?.dismiss()
+        notificationPermissionDialog?.dismiss()
+        super.onDestroy()
     }
 
     companion object {

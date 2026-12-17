@@ -53,6 +53,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
          * 只要最新版仍是这个版本就不再提醒；只有发布了更高版本才会再次提醒。
          */
         val updateNotifiedFor = string("update_notified_for", "")
+
+        /**
+         * 用户在应用内弹窗明确点击「暂不更新」的版本号。
+         * 在该版本期间，应用内弹窗与系统通知均不再提醒；一旦发布更高版本则重新提醒。
+         */
+        val updateDismissedFor = string("update_dismissed_for", "")
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {

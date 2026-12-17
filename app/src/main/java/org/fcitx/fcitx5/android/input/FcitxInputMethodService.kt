@@ -1317,8 +1317,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private var showingDialog: Dialog? = null
 
-    /** 本次进程内是否已做过「自动部署 + 更新检测」，避免每次弹键盘都重复 */
-    private var keyboardShownHandled = false
+    /** 上次检查更新的 elapsedRealtime，避免每次弹键盘频繁请求 */
+    private var lastUpdateCheckElapsedMs = 0L
 
     /** 下次进入 Rime 视图时是否需要回归 App 设定的默认方案与汉字标准 */
     @Volatile
@@ -1384,9 +1384,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * 时机是 fcitx 启动之前，写几个文件而已，不编译任何东西。
      */
     private suspend fun onKeyboardShown() {
-        if (keyboardShownHandled) return
-        keyboardShownHandled = true
-        // 更新检测：网络失败静默；查到就发通知
+        val now = SystemClock.elapsedRealtime()
+        if (lastUpdateCheckElapsedMs != 0L && now - lastUpdateCheckElapsedMs < 6L * 60 * 60 * 1000L) return
+        lastUpdateCheckElapsedMs = now
+        // 更新检测：网络失败静默；查到未通知过且未被用户「暂不更新」的新版本就发通知
         val update = runCatching { UpdateChecker.checkForUpdate() }.getOrNull() ?: return
         if (!UpdateNotifier.canNotify()) {
             Timber.d("onKeyboardShown: notifications not permitted, skip")

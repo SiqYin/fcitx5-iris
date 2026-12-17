@@ -17,9 +17,9 @@ object Versions {
     const val defaultBuildTools = "36.1.0"
 
     // NOTE: increase this value to bump version code
-    // 1.0.0 起升到 100；1.1.0 起升到 110；1.1.1 起升到 111；ABI 号仍按 *10 + abiId 叠加
-    const val baseVersionCode = 111
-    const val baseVersionName = "1.1.1"
+    // 1.0.0 起升到 100；1.1.0 起升到 110；1.1.2 起升到 112；ABI 号仍按 *10 + abiId 叠加
+    const val baseVersionCode = 112
+    const val baseVersionName = "1.1.2"
 
     val supportedABIs = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     const val fallbackABI = "arm64-v8a"

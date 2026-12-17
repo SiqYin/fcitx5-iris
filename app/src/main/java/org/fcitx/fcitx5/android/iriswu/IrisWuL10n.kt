@@ -384,4 +384,43 @@ object IrisWuL10n {
 
     fun deployFailedToast(lang: IrisWuLanguage = currentLanguage()): String =
         t(lang, "保存成功，重新部署未完成", "儲存成功，重新部署未完成", "Saved, redeploy failed", "保存済み・再配置に失敗しました")
+
+    fun updateDialogTitle(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "发现新版本", "發現新版本", "New Version Available", "新しいバージョンが見つかりました")
+
+    fun updateDialogMessage(latestVersion: String, lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "小鸢吴语输入法Android版已发布新版本 v$latestVersion，是否前往下载更新？",
+            "小鳶吳語輸入法Android版已發布新版本 v$latestVersion，是否前往下載更新？",
+            "Iris Shanghainese Keyboard (Android) v$latestVersion is now available. Would you like to download the update?",
+            "小鳶呉越語入力法Android版の新しいバージョン v$latestVersion が公開されました。ダウンロードページへ移動しますか？"
+        )
+
+    fun updateActionNow(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "更新", "更新", "Update", "更新")
+
+    fun updateActionLater(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "暂不更新", "暫不更新", "Not Now", "後で更新")
+
+    fun updateNotificationMessage(latestVersion: String, lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "小鸢吴语输入法Android版 v$latestVersion 已发布，点击「更新」前往下载。",
+            "小鳶吳語輸入法Android版 v$latestVersion 已發布，點擊「更新」前往下載。",
+            "Iris Shanghainese Keyboard (Android) v$latestVersion is available. Tap Update to download.",
+            "小鳶呉越語入力法Android版 v$latestVersion が公開されました。「更新」をタップしてダウンロードしてください。"
+        )
+
+    fun updateChannelName(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "版本更新", "版本更新", "App Updates", "アプリの更新")
+
+    fun updateChannelDescription(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "检测到小鸢吴语输入法Android版有新版本时推送提醒",
+            "偵測到小鳶吳語輸入法Android版有新版本時推送提醒",
+            "Notifies when a new version of Iris Shanghainese Keyboard (Android) is available",
+            "小鳶呉越語入力法Android版の新しいバージョンを検出したときに通知します"
+        )
 }
