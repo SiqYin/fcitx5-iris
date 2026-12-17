@@ -432,17 +432,35 @@ local function apos_tier(r_lower, typed_lower, ortho_prefix)
   return 0
 end
 
+local function contains_cjk(s)
+  if not s or s == '' then return false end
+  local ok, found = pcall(function()
+    for _, cp in utf8.codes(s) do
+      if (cp >= 0x2E80 and cp <= 0x2FFF)
+          or (cp >= 0x3400 and cp <= 0x4DBF)
+          or (cp >= 0x4E00 and cp <= 0x9FFF)
+          or (cp >= 0xF900 and cp <= 0xFAFF)
+          or (cp >= 0x20000 and cp <= 0x3FFFF) then
+        return true
+      end
+    end
+    return false
+  end)
+  return ok and found == true
+end
+
 -- ============ 過濾器：漢字候選 ⇄ 拼音文互換 ============
--- 祇換 comment 恰是音節碼个候選；標點、反查（q/x 開頭）、
--- 用戶短語等原樣放行。同文本同註釋个重複行去脫
--- （代替 uniquifier——佢會拿同拼音文弗同漢字个兩行併掉）。
+-- 祇換 comment 恰是音節碼个候選；標點、反查（q/x 開頭）
+-- 等原樣放行，漢字在非反查/符號查詢下永弗作為輸出文本。
+-- 同文本同註釋个重複行去脫（代替 uniquifier——佢會拿同拼音文弗同漢字个兩行併掉）。
 function M.romazy_filter(input, env)
   local ctx = env.engine.context
   local inp = ctx.input or ''
   resync(inp)
 
-  local skip_all = inp:match("^q[a-z']*$") ~= nil
-    or inp:match('^x[hspnz]*$') ~= nil
+  local skip_all = inp:match("^q[a-z']+$") ~= nil
+    or inp:match('^x[hspnz]+$') ~= nil
+    or inp:sub(1, 1) == '/'
     or inp == "'"
   -- 註釋開關：有註釋＝拼音文＋漢字；無註釋＝淨拼音文，
   -- 拼音文相同个候選合併成一條
@@ -529,13 +547,17 @@ function M.romazy_filter(input, env)
         emit_candidate(c2, tier)
       end
     elseif skip_all or not is_code(code) then
-      local key = (cand.text or '') .. '\1' .. code
-      if not seen[key] then
-        seen[key] = true
-        if inp == "'" and (cand.text or '') == "'" then
-          yield(cand)
-        else
-          emit_candidate(cand, 0)
+      if not skip_all and contains_cjk(cand.text or '') then
+        -- 吳語拼音文模式下（非反查/符號查詢）漢字永不作為輸出內容
+      else
+        local key = (cand.text or '') .. '\1' .. code
+        if not seen[key] then
+          seen[key] = true
+          if inp == "'" and (cand.text or '') == "'" then
+            yield(cand)
+          else
+            emit_candidate(cand, 0)
+          end
         end
       end
     else
@@ -633,7 +655,7 @@ function M.romazy_filter(input, env)
           emit_candidate(nc, tier)
         end
       end
-      if not rom and not seen[(cand.text or '') .. '\1' .. hanzi] then
+      if not rom and not contains_cjk(cand.text or '') and not seen[(cand.text or '') .. '\1' .. hanzi] then
         seen[(cand.text or '') .. '\1' .. hanzi] = true
         emit_candidate(cand, 0)
       end

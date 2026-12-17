@@ -123,4 +123,9 @@ interface FcitxAPI {
      */
     suspend fun applyRimeSessionDefaults(schemaDisplayName: String, charsetActionName: String): Boolean
 
+    /**
+     * 按当前短文本前缀检查 Rime 布尔选项（如 lumozy_comment），不匹配时触发切换。
+     */
+    suspend fun applyRimeToggleOption(actionName: String, expectedCurrentPrefix: String): Boolean
+
 }

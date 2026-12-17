@@ -274,6 +274,21 @@ public:
         return true;
     }
 
+    bool applyRimeToggleOption(const std::string &actionName,
+                               const std::string &expectedCurrentPrefix) {
+        auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
+        if (!ic) return false;
+        if (p_instance->inputMethod(ic) != "rime") return false;
+        auto *act = p_instance->userInterfaceManager().lookupAction(actionName);
+        if (!act) return false;
+        const std::string text = act->shortText(ic);
+        if (text.empty()) return false;
+        if (text.rfind(expectedCurrentPrefix, 0) != 0) {
+            act->activate(ic);
+        }
+        return true;
+    }
+
     static fcitx::RawConfig mergeConfigDesc(const fcitx::Configuration &conf) {
         fcitx::RawConfig topLevel;
         auto cfg = topLevel.get("cfg", true);
@@ -992,6 +1007,18 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_applyRimeSessionDefaults(
     return Fcitx::Instance().applyRimeSessionDefaults(
             CString(env, schemaDisplayName),
             CString(env, charsetActionName))
+               ? JNI_TRUE
+               : JNI_FALSE;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_core_Fcitx_applyRimeToggleOption(
+        JNIEnv *env, jclass clazz, jstring actionName, jstring expectedCurrentPrefix) {
+    RETURN_VALUE_IF_NOT_RUNNING(false)
+    return Fcitx::Instance().applyRimeToggleOption(
+            CString(env, actionName),
+            CString(env, expectedCurrentPrefix))
                ? JNI_TRUE
                : JNI_FALSE;
 }

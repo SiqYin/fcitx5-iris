@@ -17,6 +17,7 @@ import java.io.File
  * 默认值：
  * - 默认输入方案 = 吴语混合腔（wugniu_suwu）
  * - 默认汉字标准 = 吴语汉字（reset: 1，与 schema 一致）
+ * - 拼音文默认汉字注释 = 有汉字注释（lumozy_comment reset: 0，与 schema 一致）
  * - 兼容吴语协会拼音与 11 个变体合并开关 = 全部打开
  * - u 韵变体 = 兼容（schema 现行处理）
  * - 注拼音字数 = 1
@@ -42,7 +43,8 @@ data class IrisWuSettings(
     val lumozyAutoCap: Boolean = true,
     val lumozyAutoSpace: Boolean = true,
     val lumozySmartSpaceFix: Boolean = true,
-    val lumozyPunctEatSpace: Boolean = true
+    val lumozyPunctEatSpace: Boolean = true,
+    val lumozyDefaultComment: Boolean = true
 ) {
     fun normalized(): IrisWuSettings = copy(
         defaultSchemaIndex = defaultSchemaIndex.coerceIn(0, 1),
@@ -65,7 +67,8 @@ data class IrisWuSettings(
             siShu == other.siShu &&
             uenAbbrev == other.uenAbbrev &&
             uRhymeVariantIndex == other.uRhymeVariantIndex &&
-            spellingHints == other.spellingHints
+            spellingHints == other.spellingHints &&
+            lumozyDefaultComment == other.lumozyDefaultComment
 }
 
 object IrisWuSettingsStore {
@@ -77,6 +80,8 @@ object IrisWuSettingsStore {
     const val KEY_LUMOZY_AUTO_SPACE = "irisWu.lumozyAutoSpace"
     const val KEY_LUMOZY_SMART_SPACE_FIX = "irisWu.lumozySmartSpaceFix"
     const val KEY_LUMOZY_PUNCT_EAT_SPACE = "irisWu.lumozyPunctEatSpace"
+    const val KEY_LUMOZY_DEFAULT_COMMENT = "irisWu.lumozyDefaultComment"
+    const val LUMOZY_COMMENT_ACTION_NAME = "fcitx-rime-wugniu_lumozy-lumozy_comment"
 
     /** 键盘内可切换的两个吴语方案（顺序与 schema_list 一致） */
     val schemaIds = listOf("wugniu_suwu", "wugniu_lumozy")
@@ -146,7 +151,8 @@ object IrisWuSettingsStore {
             lumozyAutoCap = p.getBoolean(KEY_LUMOZY_AUTO_CAP, def.lumozyAutoCap),
             lumozyAutoSpace = p.getBoolean(KEY_LUMOZY_AUTO_SPACE, def.lumozyAutoSpace),
             lumozySmartSpaceFix = p.getBoolean(KEY_LUMOZY_SMART_SPACE_FIX, def.lumozySmartSpaceFix),
-            lumozyPunctEatSpace = p.getBoolean(KEY_LUMOZY_PUNCT_EAT_SPACE, def.lumozyPunctEatSpace)
+            lumozyPunctEatSpace = p.getBoolean(KEY_LUMOZY_PUNCT_EAT_SPACE, def.lumozyPunctEatSpace),
+            lumozyDefaultComment = p.getBoolean(KEY_LUMOZY_DEFAULT_COMMENT, def.lumozyDefaultComment)
         ).normalized()
     }
 
@@ -155,7 +161,8 @@ object IrisWuSettingsStore {
         val prev = load()
         val sessionDefaultsChanged =
             prev.defaultSchemaIndex != s.defaultSchemaIndex ||
-                prev.chineseStandardIndex != s.chineseStandardIndex
+                prev.chineseStandardIndex != s.chineseStandardIndex ||
+                prev.lumozyDefaultComment != s.lumozyDefaultComment
         prefs().edit {
             putInt(Keys.DEFAULT_SCHEMA_INDEX, s.defaultSchemaIndex)
             putInt(Keys.CHINESE_STANDARD_INDEX, s.chineseStandardIndex)
@@ -178,6 +185,7 @@ object IrisWuSettingsStore {
             putBoolean(KEY_LUMOZY_AUTO_SPACE, s.lumozyAutoSpace)
             putBoolean(KEY_LUMOZY_SMART_SPACE_FIX, s.lumozySmartSpaceFix)
             putBoolean(KEY_LUMOZY_PUNCT_EAT_SPACE, s.lumozyPunctEatSpace)
+            putBoolean(KEY_LUMOZY_DEFAULT_COMMENT, s.lumozyDefaultComment)
             if (sessionDefaultsChanged) {
                 putLong(
                     Keys.SESSION_DEFAULTS_VERSION,
@@ -210,6 +218,9 @@ object IrisWuSettingsStore {
         val opt = chineseStandardOptionNames[s.chineseStandardIndex]
         return "fcitx-rime-wugniu_suwu-$opt"
     }
+
+    fun expectedLumozyCommentPrefix(settings: IrisWuSettings = load()): String =
+        if (settings.lumozyDefaultComment) "有註釋" else "無註釋"
 }
 
 /**
@@ -336,6 +347,7 @@ object IrisWuSpellingAlgebra {
 object IrisWuRimeConfigWriter {
     const val HEADER_PREFIX = "# 小鸢吴语输入法Android版：本文件由 App 根据设置自动生成"
     const val CUSTOM_FILE_NAME = "wugniu_suwu.custom.yaml"
+    const val LUMOZY_CUSTOM_FILE_NAME = "wugniu_lumozy.custom.yaml"
 
     fun rimeUserDir(context: Context = FcitxApplication.getInstance().directBootAwareContext): File {
         val extData = context.getExternalFilesDir(null) ?: context.filesDir
@@ -362,18 +374,34 @@ object IrisWuRimeConfigWriter {
         }
     }
 
-    fun writeUserConfig(
-        settings: IrisWuSettings,
-        rimeDir: File = rimeUserDir()
-    ): File {
-        rimeDir.mkdirs()
-        val target = File(rimeDir, CUSTOM_FILE_NAME)
-        val tmp = File(rimeDir, "$CUSTOM_FILE_NAME.tmp")
-        tmp.writeText(customYamlText(settings), Charsets.UTF_8)
+    fun lumozyCustomYamlText(raw: IrisWuSettings): String {
+        val s = raw.normalized()
+        // wugniu_lumozy.schema.yaml switches[1] is lumozy_comment (0 = 有註釋, 1 = 無註釋)
+        val resetVal = if (s.lumozyDefaultComment) 0 else 1
+        return buildString {
+            append(HEADER_PREFIX).append("，请勿手工修改\n")
+            append("patch:\n")
+            append("  switches/@1/reset: ").append(resetVal).append('\n')
+        }
+    }
+
+    private fun writeAtomic(dir: File, fileName: String, content: String): File {
+        val target = File(dir, fileName)
+        val tmp = File(dir, "$fileName.tmp")
+        tmp.writeText(content, Charsets.UTF_8)
         if (!tmp.renameTo(target)) {
             target.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
             tmp.delete()
         }
         return target
+    }
+
+    fun writeUserConfig(
+        settings: IrisWuSettings,
+        rimeDir: File = rimeUserDir()
+    ): File {
+        rimeDir.mkdirs()
+        writeAtomic(rimeDir, LUMOZY_CUSTOM_FILE_NAME, lumozyCustomYamlText(settings))
+        return writeAtomic(rimeDir, CUSTOM_FILE_NAME, customYamlText(settings))
     }
 }

@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.iriswu
 
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -20,7 +21,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
@@ -44,6 +44,12 @@ class IrisWuSettingsFragment : Fragment() {
     private val viewModel: MainViewModel by activityViewModels()
     private var settings = IrisWuSettingsStore.load()
     private lateinit var hintsEdit: EditText
+    private lateinit var schemaToggle: PillSegmentedToggle
+    private lateinit var lumozyCommentToggle: PillSegmentedToggle
+    private var standardSyncer: ((Int, Boolean) -> Unit)? = null
+    private var uRhymeSyncer: ((Int, Boolean) -> Unit)? = null
+    private val switchSyncers = mutableListOf<() -> Unit>()
+    private var suppressUiCallbacks = false
 
     private val colorDeep by lazy { ContextCompat.getColor(requireContext(), R.color.iris_primary) }
     private val colorAccent by lazy { ContextCompat.getColor(requireContext(), R.color.iris_accent) }
@@ -72,31 +78,48 @@ class IrisWuSettingsFragment : Fragment() {
             ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        // 2. 默认输入方案（滑块：左 吴语混合腔 / 右 吴语拼音文）
+        // 2. 默认输入方案（气泡状二选一：左 吴语混合腔 / 右 吴语拼音文）
         content.addView(sectionHeader(IrisWuL10n.sectionSchema(lang)))
-        content.addView(buildSliderCard(
-            options = listOf(IrisWuL10n.schemaSuwu(lang), IrisWuL10n.schemaLumozy(lang)),
-            initialIndex = settings.defaultSchemaIndex,
-            showBadge = false
+        val (schemaCard, schemaPill) = buildPillToggleCard(
+            leftText = IrisWuL10n.schemaSuwu(lang),
+            rightText = IrisWuL10n.schemaLumozy(lang),
+            initialIndex = settings.defaultSchemaIndex
         ) { idx ->
             updateSettings(settings.copy(defaultSchemaIndex = idx))
-        })
+        }
+        schemaToggle = schemaPill
+        content.addView(schemaCard)
         content.addView(sectionFooter(IrisWuL10n.footerSchema(lang)))
 
-        // 3. 默认汉字标准（7 档滑块 + 吴语汉字介绍）
+        // 3. 默认汉字标准（7 档无极滑轨 + 吴语汉字介绍）
         content.addView(sectionHeader(IrisWuL10n.sectionStandard(lang)))
-        content.addView(buildSliderCard(
+        val (stdCard, stdSync) = buildSliderCard(
             options = IrisWuL10n.charsetOptions(lang),
             initialIndex = settings.chineseStandardIndex,
             showBadge = true
         ) { idx ->
             updateSettings(settings.copy(chineseStandardIndex = idx))
-        })
+        }
+        standardSyncer = stdSync
+        content.addView(stdCard)
         content.addView(sectionFooter(IrisWuL10n.captionWyHanzi(lang)))
 
         // 3.5 键盘布局：独立 U+0027 小撇键
         content.addView(sectionHeader(IrisWuL10n.sectionKeyboardLayout(lang)))
         content.addView(buildKeyboardLayoutCard(lang))
+
+        // 3.55 吴语拼音文默认汉字注释（气泡状二选一：有汉字注释 / 无汉字注释）
+        content.addView(sectionHeader(IrisWuL10n.sectionLumozyComment(lang)))
+        val (commentCard, commentPill) = buildPillToggleCard(
+            leftText = IrisWuL10n.lumozyCommentOn(lang),
+            rightText = IrisWuL10n.lumozyCommentOff(lang),
+            initialIndex = if (settings.lumozyDefaultComment) 0 else 1
+        ) { idx ->
+            updateSettings(settings.copy(lumozyDefaultComment = (idx == 0)))
+        }
+        lumozyCommentToggle = commentPill
+        content.addView(commentCard)
+        content.addView(sectionFooter(IrisWuL10n.footerLumozyComment(lang)))
 
         // 3.6 吴语拼音文辅助（默认全开）
         content.addView(sectionHeader(IrisWuL10n.sectionLumozyAssist(lang)))
@@ -108,15 +131,17 @@ class IrisWuSettingsFragment : Fragment() {
         content.addView(buildTogglesCard(lang))
         content.addView(sectionFooter(IrisWuL10n.footerVariants(lang)))
 
-        // 6. u 韵变体（5 档滑块）
+        // 6. u 韵变体（5 档无极滑轨）
         content.addView(sectionHeader(IrisWuL10n.sectionURhyme(lang)))
-        content.addView(buildSliderCard(
+        val (uRhymeCard, uRhymeSync) = buildSliderCard(
             options = IrisWuL10n.uRhymeOptions(lang),
             initialIndex = settings.uRhymeVariantIndex,
             showBadge = true
         ) { idx ->
             updateSettings(settings.copy(uRhymeVariantIndex = idx))
-        })
+        }
+        uRhymeSyncer = uRhymeSync
+        content.addView(uRhymeCard)
         content.addView(sectionFooter(IrisWuL10n.footerURhyme(lang)))
 
         // 7. 注拼音字数（输入框 0-10，默认 1）
@@ -145,6 +170,28 @@ class IrisWuSettingsFragment : Fragment() {
             setOnClickListener { applyAndRedeploy(lang) }
         }
         content.addView(applyBtn)
+
+        // 恢复出厂设定按钮（次级小按钮，位于适用并重新部署下方）
+        val resetBtn = Button(ctx).apply {
+            text = IrisWuL10n.resetButton(lang)
+            setTextColor(resolveResetButtonTextColor())
+            textSize = 13.5f
+            isAllCaps = false
+            background = GradientDrawable().apply {
+                setColor(resolveCardBg())
+                cornerRadius = ctx.dp(10).toFloat()
+                setStroke(ctx.dp(1), Color.argb(115, 91, 127, 158))
+            }
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ctx.dp(40)
+            ).apply {
+                topMargin = ctx.dp(10)
+            }
+            layoutParams = lp
+            setOnClickListener { confirmFactoryReset(lang) }
+        }
+        content.addView(resetBtn)
         content.addView(sectionFooter(IrisWuL10n.footerApply(lang)))
 
         return root
@@ -157,6 +204,7 @@ class IrisWuSettingsFragment : Fragment() {
     }
 
     private fun updateSettings(next: IrisWuSettings) {
+        if (suppressUiCallbacks) return
         val norm = next.normalized()
         if (norm == settings) return
         val rimeChanged = !norm.hasSameRimeConfig(settings)
@@ -165,6 +213,78 @@ class IrisWuSettingsFragment : Fragment() {
         if (rimeChanged) {
             runCatching { IrisWuRimeConfigWriter.writeUserConfig(norm) }
         }
+    }
+
+    private fun confirmFactoryReset(lang: IrisWuLanguage) {
+        val ctx = requireContext()
+        AlertDialog.Builder(ctx)
+            .setTitle(IrisWuL10n.resetDialogTitle(lang))
+            .setMessage(IrisWuL10n.resetDialogMessage(lang))
+            .setPositiveButton(IrisWuL10n.resetDialogConfirm(lang)) { _, _ ->
+                performFactoryReset(lang)
+            }
+            .setNegativeButton(IrisWuL10n.resetDialogCancel(lang), null)
+            .show()
+    }
+
+    private fun performFactoryReset(lang: IrisWuLanguage) {
+        val defaults = IrisWuSettings()
+        settings = defaults
+        IrisWuSettingsStore.save(defaults)
+        IrisWuSettingsStore.bumpSessionDefaultsVersion()
+        runCatching { IrisWuRimeConfigWriter.writeUserConfig(defaults) }
+        syncUiFromSettings(defaults, animate = true)
+
+        val ctx = requireContext()
+        ctx.toast(IrisWuL10n.deployingToast(lang))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ok = runCatching {
+                viewModel.fcitx.runOnReady {
+                    deployRime()
+                }
+            }.isSuccess
+            if (isAdded) {
+                requireContext().toast(
+                    if (ok) IrisWuL10n.resetDoneToast(lang)
+                    else IrisWuL10n.resetFailedToast(lang)
+                )
+            }
+        }
+    }
+
+    private fun syncUiFromSettings(target: IrisWuSettings, animate: Boolean) {
+        suppressUiCallbacks = true
+        try {
+            if (::schemaToggle.isInitialized) {
+                schemaToggle.setSelectedIndex(target.defaultSchemaIndex, animate = animate, notify = false)
+            }
+            if (::lumozyCommentToggle.isInitialized) {
+                lumozyCommentToggle.setSelectedIndex(
+                    if (target.lumozyDefaultComment) 0 else 1,
+                    animate = animate,
+                    notify = false
+                )
+            }
+            standardSyncer?.invoke(target.chineseStandardIndex, animate)
+            uRhymeSyncer?.invoke(target.uRhymeVariantIndex, animate)
+            switchSyncers.forEach { it.invoke() }
+            if (::hintsEdit.isInitialized) {
+                val str = target.spellingHints.toString()
+                if (hintsEdit.text?.toString() != str) {
+                    hintsEdit.setText(str)
+                    hintsEdit.setSelection(str.length)
+                }
+            }
+        } finally {
+            suppressUiCallbacks = false
+        }
+    }
+
+    override fun onDestroyView() {
+        switchSyncers.clear()
+        standardSyncer = null
+        uRhymeSyncer = null
+        super.onDestroyView()
     }
 
     private fun commitHintsFromField() {
@@ -203,12 +323,41 @@ class IrisWuSettingsFragment : Fragment() {
         }
     }
 
+    private fun buildPillToggleCard(
+        leftText: String,
+        rightText: String,
+        initialIndex: Int,
+        onSelected: (Int) -> Unit
+    ): Pair<View, PillSegmentedToggle> {
+        val ctx = requireContext()
+        val card = cardContainer()
+        val pill = PillSegmentedToggle(ctx).apply {
+            configure(
+                leftText = leftText,
+                rightText = rightText,
+                initialIndex = initialIndex,
+                pillColor = if (isNightMode()) colorAccent else colorDeep,
+                activeTextColor = Color.WHITE,
+                inactiveTextColor = if (isNightMode()) Color.parseColor("#A7C3DC") else colorDeep,
+                trackBgColor = if (isNightMode()) Color.parseColor("#25303C") else Color.parseColor("#E3EEF7"),
+                trackStrokeColor = Color.argb(46, 91, 127, 158)
+            ) { idx ->
+                if (!suppressUiCallbacks) onSelected(idx)
+            }
+        }
+        card.addView(pill, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        return card to pill
+    }
+
     private fun buildSliderCard(
         options: List<String>,
         initialIndex: Int,
         showBadge: Boolean,
         onSelected: (Int) -> Unit
-    ): View {
+    ): Pair<View, (Int, Boolean) -> Unit> {
         val ctx = requireContext()
         val card = cardContainer()
         val badge = TextView(ctx).apply {
@@ -232,13 +381,34 @@ class IrisWuSettingsFragment : Fragment() {
         }
         card.addView(badge)
 
-        val seekBar = SeekBar(ctx).apply {
-            max = options.lastIndex
-            progress = initialIndex.coerceIn(0, options.lastIndex)
-            progressTintList = ColorStateList.valueOf(colorAccent)
-            thumbTintList = ColorStateList.valueOf(colorAccent)
+        val labelViews = mutableListOf<TextView>()
+        fun renderSelection(idx: Int) {
+            val safe = idx.coerceIn(0, options.lastIndex)
+            badge.text = options[safe]
+            labelViews.forEachIndexed { i, tv ->
+                if (i == safe) {
+                    tv.setTextColor(colorDeep)
+                    tv.typeface = Typeface.DEFAULT_BOLD
+                } else {
+                    tv.setTextColor(colorFootnote)
+                    tv.typeface = Typeface.DEFAULT
+                }
+            }
         }
-        card.addView(seekBar, LinearLayout.LayoutParams(
+
+        val slider = ContinuousSegmentSlider(ctx).apply {
+            configure(
+                segmentCount = options.size,
+                initialIndex = initialIndex,
+                activeColor = colorAccent,
+                inactiveColor = if (isNightMode()) Color.argb(90, 91, 127, 158) else Color.argb(55, 91, 127, 158),
+                thumbBorderColor = if (isNightMode()) Color.parseColor("#E3EEF7") else Color.WHITE
+            ) { idx ->
+                renderSelection(idx)
+                if (!suppressUiCallbacks) onSelected(idx)
+            }
+        }
+        card.addView(slider, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ))
@@ -250,20 +420,15 @@ class IrisWuSettingsFragment : Fragment() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = ctx.dp(4) }
         }
-        val labelViews = mutableListOf<TextView>()
         options.forEachIndexed { i, label ->
             val tv = TextView(ctx).apply {
                 text = label
                 textSize = if (options.size > 5) 10.5f else 12f
-                gravity = when {
-                    options.size == 2 && i == 0 -> Gravity.START
-                    options.size == 2 && i == 1 -> Gravity.END
-                    else -> Gravity.CENTER
-                }
+                gravity = Gravity.CENTER
                 maxLines = 2
                 setPadding(ctx.dp(2), ctx.dp(4), ctx.dp(2), ctx.dp(2))
                 setOnClickListener {
-                    seekBar.progress = i
+                    slider.setSelectedIndex(i, animate = true, notify = true)
                 }
             }
             labelViews.add(tv)
@@ -271,30 +436,14 @@ class IrisWuSettingsFragment : Fragment() {
         }
         card.addView(labelsRow)
 
-        fun renderSelection(idx: Int) {
-            badge.text = options[idx]
-            labelViews.forEachIndexed { i, tv ->
-                if (i == idx) {
-                    tv.setTextColor(colorDeep)
-                    tv.typeface = Typeface.DEFAULT_BOLD
-                } else {
-                    tv.setTextColor(colorFootnote)
-                    tv.typeface = Typeface.DEFAULT
-                }
-            }
+        renderSelection(slider.selectedIndex)
+
+        val syncer: (Int, Boolean) -> Unit = { idx, animate ->
+            val safe = idx.coerceIn(0, options.lastIndex)
+            slider.setSelectedIndex(safe, animate = animate, notify = false)
+            renderSelection(safe)
         }
-        renderSelection(seekBar.progress)
-
-        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                renderSelection(progress)
-                onSelected(progress)
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-
-        return card
+        return card to syncer
     }
 
     private fun buildKeyboardLayoutCard(lang: IrisWuLanguage): View = buildSwitchCard(
@@ -432,8 +581,12 @@ class IrisWuSettingsFragment : Fragment() {
                 this.thumbTintList = thumbTint
                 this.trackTintList = trackTint
                 setOnCheckedChangeListener { _, isChecked ->
-                    spec.setter(isChecked)
+                    if (!suppressUiCallbacks) spec.setter(isChecked)
                 }
+            }
+            switchSyncers.add {
+                val want = spec.getter()
+                if (sw.isChecked != want) sw.isChecked = want
             }
             row.addView(sw)
             card.addView(row)
@@ -517,6 +670,9 @@ class IrisWuSettingsFragment : Fragment() {
 
     private fun resolvePrimaryText(): Int =
         if (isNightMode()) Color.parseColor("#ECF2F8") else Color.parseColor("#1A2530")
+
+    private fun resolveResetButtonTextColor(): Int =
+        if (isNightMode()) Color.parseColor("#8BB8DF") else colorDeep
 
     private data class ToggleRowSpec(
         val title: String,

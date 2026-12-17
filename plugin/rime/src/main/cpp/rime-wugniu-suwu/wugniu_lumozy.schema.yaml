@@ -19,7 +19,7 @@ __include: wugniu_suwu.schema:/
 schema:
   schema_id: wugniu_lumozy
   name: 吳語（拼音文）
-  version: "1.12.9"
+  version: "1.12.10"
   author:
     - 拼音文方案：基於雪螢 SiqYin《吳語（混合腔）》輸入方案
     - 羅馬字正字法：吳語蘇滬混合腔拼音文方案
@@ -78,7 +78,6 @@ engine:
     - lua_translator@*lumozy*apos_translator
     - script_translator
     - reverse_lookup_translator
-    - script_translator@sogou    # 共享搜狗詞庫
     - script_translator@luna_pinyin
     - table_translator@stroke
     - table_translator@custom_phrase
@@ -163,16 +162,6 @@ ascii_composer:
     Control_R: noop
     Shift_L: noop
     Shift_R: noop
-# 共享搜狗詞庫：全量表獨立編譯一份（見 luna_pinyin.sogou.schema.yaml），
-# 四個方案个 script_translator@sogou 共用同一份 table/prism，弗再各自 import。
-# 注意：本塊必須在 schema 頂層 —— ScriptTranslator 的 Memory 用
-# ticket.name_space + "/dictionary" 取配置（name_space = "sogou"），
-# 嵌在 grammar: 下面時讀不到，translator 會因 dictionary not specified 直接禁用。
-sogou:
-  tag: abc
-  dictionary: luna_pinyin.sogou
-  prism: luna_pinyin.sogou
-  initial_quality: 1
 
 translator:
   dictionary: wugniu_suwu   # 復用漢字方案詞典（弗另建）

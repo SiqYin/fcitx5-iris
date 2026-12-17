@@ -262,6 +262,24 @@ object IrisWuL10n {
             "地球キーとスペースキーの間に独立した '（U+0027）キーを追加し、Z キーの既定記号を ` に変更します。オフにすると通常配列に戻ります。呉越語ピンインでの ' の候補予測は常に有効です。"
         )
 
+    fun sectionLumozyComment(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "吴语拼音文默认汉字注释", "吳語拼音文默認漢字註釋", "Shanghainese Pinyin Default Hanzi Annotations", "呉越語ピンイン既定漢字注釈")
+
+    fun lumozyCommentOn(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "有汉字注释", "有漢字註釋", "With Hanzi", "漢字注釈あり")
+
+    fun lumozyCommentOff(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "无汉字注释", "無漢字註釋", "No Hanzi", "漢字注釈なし")
+
+    fun footerLumozyComment(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "控制吴语拼音文候选词后默认是否附带汉字注释（出厂默认有汉字注释）；键盘内仍可临时切换，重新进入键盘时回归此处默认值。",
+            "控制吳語拼音文候選詞後默認是否附帶漢字註釋（出廠默認有漢字註釋）；鍵盤內仍可臨時切換，重新進入鍵盤時回歸此處默認值。",
+            "Controls whether Shanghainese Pinyin candidates include Hanzi annotations by default (enabled by factory default). You can still toggle it temporarily in the keyboard.",
+            "呉越語ピンインの候補に既定で漢字注釈を表示するかを指定します（工場出荷時はあり）。キーボード内で一時的に切り替えも可能です。"
+        )
+
     fun sectionLumozyAssist(lang: IrisWuLanguage = currentLanguage()): String =
         t(lang, "吴语拼音文辅助", "吳語拼音文輔助", "Shanghainese Pinyin Assist", "呉越語ピンイン補助")
 
@@ -325,11 +343,38 @@ object IrisWuL10n {
     fun footerApply(lang: IrisWuLanguage = currentLanguage()): String =
         t(
             lang,
-            "拼音变体与注拼音字数需点击上方按钮重新部署后生效；键盘布局与拼音文辅助选项修改后立即生效；默认输入方案与默认汉字标准在下次进入键盘时生效。",
-            "拼音變體與註拼音字數需點擊上方按鈕重新部署後生效；鍵盤佈局與拼音文輔助選項修改後立即生效；默認輸入方案與默認漢字標準在下次進入鍵盤時生效。",
-            "Spelling variants and annotation count require tapping Apply & Redeploy; keyboard layout and Pinyin assist options take effect immediately; default schema and Chinese standard apply on next keyboard activation.",
-            "拼音変種と注記字数は「適用して再配置」後に有効になります。キーボード配列とピンイン補助は即時反映され、既定スキームと漢字規範は次回起動時に適用されます。"
+            "拼音变体、注拼音字数与拼音文默认注释配置在点击「应用并重新部署」后写入词库方案；键盘布局与拼音文辅助选项修改后立即生效；默认输入方案、默认汉字标准与默认汉字注释在下次进入键盘时生效。",
+            "拼音變體、註拼音字數與拼音文默認註釋配置在點擊「應用並重新部署」後寫入詞庫方案；鍵盤佈局與拼音文輔助選項修改後立即生效；默認輸入方案、默認漢字標準與默認漢字註釋在下次進入鍵盤時生效。",
+            "Spelling variants, annotation count, and Pinyin default comment settings are deployed to the Rime schemas via Apply & Redeploy; keyboard layout and Pinyin assist take effect immediately; default schema, Chinese standard, and default Hanzi annotations apply on next keyboard activation.",
+            "拼音変種、注記字数、ピンイン既定注釈設定は「適用して再配置」でスキーマへ反映されます。キーボード配列とピンイン補助は即時反映され、既定スキーム・漢字規範・既定漢字注釈は次回起動時に適用されます。"
         )
+
+    fun resetButton(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "恢复出厂设定", "恢復出廠設定", "Reset to Factory Defaults", "工場出荷時の設定に戻す")
+
+    fun resetDialogTitle(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "恢复出厂设定", "恢復出廠設定", "Reset to Factory Defaults", "工場出荷時の設定に戻す")
+
+    fun resetDialogMessage(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "确定将所有小鸢设置恢复为出厂默认值，并重新部署 Rime 方案吗？",
+            "確定將所有小鳶設置恢復為出廠默認值，並重新部署 Rime 方案嗎？",
+            "Reset all Iris Wu settings to factory defaults and redeploy Rime schemas?",
+            "すべての小鳶設定を工場出荷時の既定値に戻し、Rime スキームを再配置しますか？"
+        )
+
+    fun resetDialogConfirm(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "恢复默认", "恢復默認", "Reset", "戻す")
+
+    fun resetDialogCancel(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "取消", "取消", "Cancel", "キャンセル")
+
+    fun resetDoneToast(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "已恢复出厂设定并重新部署完成", "已恢復出廠設定並重新部署完成", "Factory defaults restored & redeployed", "工場出荷時の設定に戻し、再配置が完了しました")
+
+    fun resetFailedToast(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "已恢复出厂设定，重新部署未完成", "已恢復出廠設定，重新部署未完成", "Factory defaults restored, redeploy failed", "工場出荷時の設定に戻しましたが、再配置に失敗しました")
 
     fun deployingToast(lang: IrisWuLanguage = currentLanguage()): String =
         t(lang, "正在重新部署 Rime 方案…", "正在重新部署 Rime 方案…", "Redeploying Rime schemas…", "Rime スキームを再配置中…")

@@ -219,6 +219,13 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         JNI.applyRimeSessionDefaults(schemaDisplayName, charsetActionName)
     }
 
+    override suspend fun applyRimeToggleOption(
+        actionName: String,
+        expectedCurrentPrefix: String
+    ): Boolean = withFcitxContext {
+        JNI.applyRimeToggleOption(actionName, expectedCurrentPrefix)
+    }
+
     init {
         if (lifecycle.currentState != FcitxLifecycle.State.STOPPED)
             throw IllegalAccessException("Fcitx5 has already been created!")
@@ -342,6 +349,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
         @JvmStatic
         external fun applyRimeSessionDefaults(schemaDisplayName: String, charsetActionName: String): Boolean
+
+        @JvmStatic
+        external fun applyRimeToggleOption(actionName: String, expectedCurrentPrefix: String): Boolean
 
         @JvmStatic
         external fun getFcitxGlobalConfig(): RawConfig?

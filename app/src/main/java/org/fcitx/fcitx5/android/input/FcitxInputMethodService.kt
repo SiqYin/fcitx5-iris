@@ -249,6 +249,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 lumozyAssist.reloadSettings()
                 lumozyAssist.refreshAutoCap()
             }
+            IrisWuSettingsStore.KEY_LUMOZY_DEFAULT_COMMENT -> {
+                pendingLumozyCommentDefault = true
+                if (isLumozyActive) {
+                    applyLumozyCommentDefaultIfNeeded()
+                }
+            }
         }
     }
 
@@ -471,6 +477,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 val nowLumozy = isLumozyActive
                 if (wasLumozy != nowLumozy) {
                     lumozyAssist.resetSessionState()
+                    if (nowLumozy) {
+                        applyLumozyCommentDefaultIfNeeded()
+                    } else {
+                        pendingLumozyCommentDefault = true
+                    }
                 }
                 lumozyAssist.refreshAutoCap()
             }
@@ -1314,10 +1325,27 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var pendingIrisSessionDefaults = true
 
     @Volatile
+    private var pendingLumozyCommentDefault = true
+
+    @Volatile
     private var lastAppliedIrisSettingsVersion = -1L
 
     @Volatile
     private var lastFcitxImName: String? = null
+
+    private fun applyLumozyCommentDefaultIfNeeded() {
+        if (!pendingLumozyCommentDefault || !isLumozyActive) return
+        postFcitxJob {
+            val s = IrisWuSettingsStore.load()
+            if (applyRimeToggleOption(
+                    IrisWuSettingsStore.LUMOZY_COMMENT_ACTION_NAME,
+                    IrisWuSettingsStore.expectedLumozyCommentPrefix(s)
+                )
+            ) {
+                pendingLumozyCommentDefault = false
+            }
+        }
+    }
 
     private fun applyIrisSessionDefaultsIfNeeded() {
         val currentVersion = IrisWuSettingsStore.sessionDefaultsVersion()
@@ -1329,6 +1357,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             if (applyRimeSessionDefaults(schemaDisplayName, charsetActionName)) {
                 pendingIrisSessionDefaults = false
                 lastAppliedIrisSettingsVersion = IrisWuSettingsStore.sessionDefaultsVersion()
+                if (s.defaultSchemaIndex == 1) {
+                    if (applyRimeToggleOption(
+                            IrisWuSettingsStore.LUMOZY_COMMENT_ACTION_NAME,
+                            IrisWuSettingsStore.expectedLumozyCommentPrefix(s)
+                        )
+                    ) {
+                        pendingLumozyCommentDefault = false
+                    }
+                } else {
+                    pendingLumozyCommentDefault = true
+                }
             }
         }
     }
