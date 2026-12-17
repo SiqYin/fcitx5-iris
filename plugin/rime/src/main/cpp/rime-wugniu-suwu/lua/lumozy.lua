@@ -18,13 +18,12 @@
 local M = {}
 
 -- ============ 大小寫與小撇精確輸入跟蹤 ============
--- orig_input 記錄用戶實際輸入串（保留大小寫與正字法/分隔小撇 '）。
+-- orig_input 記錄用戶實際輸入串（保留大小寫與詞首/聲母後正字法小撇 '）。
 -- expected_inp 記錄對應 Rime context.input 應該長啥樣。
 -- orig_spans[k] = { s, e } 記錄 expected_inp 第 k 個字節對應 orig_input 的 [s, e] 區間。
 -- 例：
 --   輸入 'Ciba  → orig_input="'Ciba", expected_inp="ciba", orig_spans={{1,2},{3,3},{4,4},{5,5}}
 --   輸入 m'ehau → orig_input="m'ehau", expected_inp="mehau", orig_spans={{1,2},{3,3},{4,4},{5,5},{6,6}}
---   輸入 chi'ci → orig_input="chi'ci", expected_inp="chi'ci", 逐字 1:1 對應
 local orig_input = ''
 local expected_inp = ''
 local orig_spans = {}
@@ -362,21 +361,15 @@ function M.case_processor(key, env)
     if orig_input:sub(-1) == "'" then
       return 1  -- 忽略重複小撇
     end
-    local last_part = seg_orig:match("([^']*)$") or seg_orig
-    if last_part ~= '' and is_sonorant_initial(last_part) and #orig_spans > 0 then
-      -- m'/n'/l'/gn'（如 m'ehau, gn'iu）：附著拉 expected_inp 末字節上，不切斷 Rime 音節
+    if is_sonorant_initial(seg_orig) and #orig_spans > 0 then
+      -- 僅對詞首特定聲母 m'/n'/l'/gn'（陰調 3/5/7 變調用，如 m'ehau, gn'iu）附著小撇，不切斷 Rime 音節
       orig_input = orig_input .. "'"
       orig_spans[#orig_spans][2] = orig_spans[#orig_spans][2] + 1
       pcall(function() ctx:refresh_non_confirmed_composition() end)
       return 1
-    else
-      -- 詞內音節分隔（如 chi'ciba, si'an）：推入 Rime 分隔符並記錄
-      orig_input = orig_input .. "'"
-      expected_inp = expected_inp .. "'"
-      orig_spans[#orig_spans + 1] = { #orig_input, #orig_input }
-      pcall(function() ctx:push_input("'") end)
-      return 1
     end
+    -- 吳語拼音文不用 ' 作詞中音節分隔符，詞中位置忽略
+    return 1
   end
 
   -- 拉丁字母鍵（A-Z / a-z）
@@ -424,25 +417,16 @@ function M.case_processor(key, env)
 end
 
 -- ============ 小撇候選分級匹配 ============
--- tier 1: 拼音文前綴精確吻合輸入（包含小撇與字母順序）
--- tier 2: 簡拼/模糊拼寫但正字法小撇位置吻合（或詞中含小撇）
+-- tier 1: 拼音文前綴精確吻合輸入（包含詞首/聲母後正字法小撇與字母順序）
+-- tier 2: 簡拼/模糊拼寫但正字法小撇位置吻合
 -- tier 0: 不符合小撇規則
-local function apos_tier(r_lower, typed_lower, ortho_prefix, has_apos)
-  if not has_apos then return 1 end
+local function apos_tier(r_lower, typed_lower, ortho_prefix)
+  if not ortho_prefix then return 1 end
   local r_cmp = r_lower:gsub(' ', '')
   if r_cmp:sub(1, #typed_lower) == typed_lower then
     return 1
   end
-  if ortho_prefix then
-    if r_cmp:sub(1, #ortho_prefix) == ortho_prefix then
-      return 2
-    end
-    return 0
-  end
-  -- 詞中分隔小撇（如 chi'ciba）：同時兼容原串與無分隔比較
-  local typed_no_apos = typed_lower:gsub("'", '')
-  local r_no_apos = r_cmp:gsub("'", '')
-  if r_cmp:find("'", 1, true) and r_no_apos:sub(1, #typed_no_apos) == typed_no_apos then
+  if r_cmp:sub(1, #ortho_prefix) == ortho_prefix then
     return 2
   end
   return 0
@@ -469,14 +453,13 @@ function M.romazy_filter(input, env)
     end
   end)
 
-  -- 根據當前第一段輸入判定是否啓動小撇聯想優先排序
+  -- 根據當前第一段輸入判定是否啓動詞首/聲母後小撇聯想優先排序
   local conf = confirmed_pos(ctx)
   local active_orig = (not skip_all and inp ~= '') and slice_orig(inp, conf, #inp) or ''
   local active_lower = active_orig:lower()
   local ortho_prefix = active_lower:match("^'")
     or active_lower:match("^gn'")
     or active_lower:match("^[mnl]'")
-  local has_apos = active_lower:find("'", 1, true) ~= nil
 
   local fallback = {}
   local FALLBACK_LIMIT = 30
@@ -485,50 +468,23 @@ function M.romazy_filter(input, env)
   local non_match_scanned = 0
   local passthrough = false
 
-  local delim_window = {}
-  local DELIM_WINDOW_LIMIT = 40
-  local delim_flushed = false
-
-  local function flush_delim_window()
-    if delim_flushed then return end
-    delim_flushed = true
-    for _, item in ipairs(delim_window) do
-      if item.tier >= 1 then yield(item.cand) end
-    end
-    for _, item in ipairs(delim_window) do
-      if item.tier == 0 then yield(item.cand) end
-    end
-    delim_window = {}
-  end
-
   local function emit_candidate(cand, tier)
-    if not has_apos or skip_all or passthrough then
+    if not ortho_prefix or skip_all or passthrough then
       yield(cand)
       return
     end
-    if ortho_prefix then
-      if tier >= 1 then
-        yielded_matches = yielded_matches + 1
-        yield(cand)
-      else
-        non_match_scanned = non_match_scanned + 1
-        if #fallback < FALLBACK_LIMIT then
-          fallback[#fallback + 1] = cand
-        end
-        if yielded_matches == 0 and non_match_scanned >= NON_MATCH_LIMIT then
-          passthrough = true
-          for _, fc in ipairs(fallback) do yield(fc) end
-          fallback = {}
-        end
-      end
+    if tier >= 1 then
+      yielded_matches = yielded_matches + 1
+      yield(cand)
     else
-      if not delim_flushed then
-        delim_window[#delim_window + 1] = { cand = cand, tier = tier }
-        if #delim_window >= DELIM_WINDOW_LIMIT then
-          flush_delim_window()
-        end
-      else
-        yield(cand)
+      non_match_scanned = non_match_scanned + 1
+      if #fallback < FALLBACK_LIMIT then
+        fallback[#fallback + 1] = cand
+      end
+      if yielded_matches == 0 and non_match_scanned >= NON_MATCH_LIMIT then
+        passthrough = true
+        for _, fc in ipairs(fallback) do yield(fc) end
+        fallback = {}
       end
     end
   end
@@ -549,7 +505,6 @@ function M.romazy_filter(input, env)
     local cand_ortho = typed_lower:match("^'")
       or typed_lower:match("^gn'")
       or typed_lower:match("^[mnl]'")
-    local cand_has_apos = typed_lower:find("'", 1, true) ~= nil
 
     if not skip_all and (cand.text or '') == '%' and code == 'pheqsen' then
       local pe = typed_full ~= '' and typed_full or cand.preedit
@@ -565,7 +520,7 @@ function M.romazy_filter(input, env)
       local k2 = show_comment and (r0 .. '\1%') or r0
       if not seen[k2] then
         seen[k2] = true
-        local tier = apos_tier(r0, typed_lower, cand_ortho, cand_has_apos)
+        local tier = apos_tier(r0, typed_lower, cand_ortho)
         local r = apply_case(r0, typed_full)
         local seg_sep = (cand._end < #inp) and ' ' or ''
         local c2 = Candidate(cand.type, cand.start, cand._end, r .. seg_sep,
@@ -665,7 +620,7 @@ function M.romazy_filter(input, env)
         local key = show_comment and (r .. '\1' .. hanzi) or r
         if not seen[key] then
           seen[key] = true
-          local tier = apos_tier(r:lower(), typed_lower, cand_ortho, cand_has_apos)
+          local tier = apos_tier(r:lower(), typed_lower, cand_ortho)
           r = apply_case(r, typed_full)
           local nc = Candidate(cand.type, cand.start, cand._end,
                                r .. seg_sep,
@@ -685,13 +640,9 @@ function M.romazy_filter(input, env)
     end
   end
 
-  if has_apos and not skip_all and not passthrough then
-    if ortho_prefix then
-      for _, fc in ipairs(fallback) do
-        yield(fc)
-      end
-    else
-      flush_delim_window()
+  if ortho_prefix and not skip_all and not passthrough then
+    for _, fc in ipairs(fallback) do
+      yield(fc)
     end
   end
 end
