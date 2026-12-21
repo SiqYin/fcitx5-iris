@@ -262,6 +262,21 @@ object IrisWuL10n {
             "地球キーとスペースキーの間に独立した '（U+0027）キーを追加し、Z キーの既定記号を ` に変更します。オフにすると通常配列に戻ります。呉越語ピンインでの ' の候補予測は常に有効です。"
         )
 
+    fun keyboardLayoutRecommended(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "推荐布局", "推薦佈局", "Recommended", "おすすめ配列")
+
+    fun keyboardLayoutDefault(lang: IrisWuLanguage = currentLanguage()): String =
+        t(lang, "小企鹅默认布局", "小企鵝默認佈局", "Fcitx5 Default", "Fcitx5 既定配列")
+
+    fun footerKeyboardLayout(lang: IrisWuLanguage = currentLanguage()): String =
+        t(
+            lang,
+            "推荐布局将逗号键移到空格与句号之间，地球键与小撇键紧贴数字切换键；小企鹅默认布局保持原版键位。",
+            "推薦佈局將逗號鍵移到空格與句號之間，地球鍵與小撇鍵緊貼數字切換鍵；小企鵝默認佈局保持原版鍵位。",
+            "Recommended moves the comma key between Space and Period, placing the Globe and Apostrophe keys next to ?123; Fcitx5 Default keeps the original arrangement.",
+            "おすすめ配列はコンマキーをスペースとピリオドの間に移動し、地球キーとアポストロフィキーを ?123 の隣に配置します。Fcitx5 既定配列は元の配置のままです。"
+        )
+
     fun sectionLumozyComment(lang: IrisWuLanguage = currentLanguage()): String =
         t(lang, "吴语拼音文默认汉字注释", "吳語拼音文默認漢字註釋", "Shanghainese Pinyin Default Hanzi Annotations", "呉越語ピンイン既定漢字注釈")
 

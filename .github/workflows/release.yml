@@ -61,6 +61,14 @@ jobs:
           | 吴语·苏沪混合腔（wugniu_suwu） | **默认方案**，全量搜狗词表 | [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) |
           | 吴语拼音文（wugniu_lumozy） | 汉字 ⇄ 拼音文 | 同上 |
 
+          ## v1.2.1 更新重点
+
+          - **修复拼音文全读音展开在 Android 预编译免部署环境下无效**：
+            - 根因：librime-lua 的 `ReverseDb` 只按 `user_data_dir` 解析路径，而 APK 预编译的 `wugniu_suwu.reverse.bin` 位于 `shared_data_dir/build/`；未在设备上触发过部署时读取不到 reverse db，导致 `nnon` 仍只出 `'nnon`，且 `光線`、`上海`、`啥辰光`、`蠻好` 等所有依赖 reverse db 的多音拼法展开一并失效
+            - 修复：按 `shared_data_dir/build` → `user_data_dir/build` 顺序解析 reverse db 绝对路径并用探针字校验，Android 预编译与桌面端部署两种环境均可用；全读音展开与多词句展开全部恢复正常
+          - **空格键标签随方案变化**：吴语拼音文方案显示「拼音文」，吴语·苏沪混合腔方案显示「混合腔」
+          - **新增键盘配列选项**：键盘布局新增「推荐布局」（出厂默认）与「小企鹅默认布局」气泡二选一；推荐布局把逗号键移到空格与句号之间，地球键与小撇键紧贴 `?123` 键，支持简体中文 / 繁體中文 / English / 日本語四语
+
           ## v1.2.0 更新重点
 
           - **同步上游 [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) 最新更新**：

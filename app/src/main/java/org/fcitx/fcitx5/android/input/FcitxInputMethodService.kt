@@ -237,7 +237,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     @Keep
     private val irisWuPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            IrisWuSettingsStore.KEY_DEDICATED_APOSTROPHE -> {
+            IrisWuSettingsStore.KEY_DEDICATED_APOSTROPHE,
+            IrisWuSettingsStore.KEY_KEYBOARD_LAYOUT_INDEX -> {
                 lumozyAssist.reloadSettings()
                 replaceInputView(ThemeManager.activeTheme)
                 lumozyAssist.refreshAutoCap()

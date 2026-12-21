@@ -49,6 +49,7 @@ data class IrisWuSettings(
     val uRhymeVariantIndex: Int = 4,
     val spellingHints: Int = 1,
     val dedicatedApostropheKey: Boolean = true,
+    val keyboardLayoutIndex: Int = 0,
     val lumozyAutoCap: Boolean = true,
     val lumozyAutoSpace: Boolean = true,
     val lumozySmartSpaceFix: Boolean = true,
@@ -59,7 +60,8 @@ data class IrisWuSettings(
         defaultSchemaIndex = defaultSchemaIndex.coerceIn(0, 1),
         chineseStandardIndex = chineseStandardIndex.coerceIn(0, 6),
         uRhymeVariantIndex = uRhymeVariantIndex.coerceIn(0, 4),
-        spellingHints = spellingHints.coerceIn(0, 10)
+        spellingHints = spellingHints.coerceIn(0, 10),
+        keyboardLayoutIndex = keyboardLayoutIndex.coerceIn(0, 1)
     )
 
     fun needsRimeDeploy(other: IrisWuSettings): Boolean =
@@ -89,6 +91,7 @@ object IrisWuSettingsStore {
     const val SCHEMA_NAME_LUMOZY = "吳語（拼音文）"
 
     const val KEY_DEDICATED_APOSTROPHE = "irisWu.dedicatedApostropheKey"
+    const val KEY_KEYBOARD_LAYOUT_INDEX = "irisWu.keyboardLayoutIndex"
     const val KEY_LUMOZY_AUTO_CAP = "irisWu.lumozyAutoCap"
     const val KEY_LUMOZY_AUTO_SPACE = "irisWu.lumozyAutoSpace"
     const val KEY_LUMOZY_SMART_SPACE_FIX = "irisWu.lumozySmartSpaceFix"
@@ -180,6 +183,7 @@ object IrisWuSettingsStore {
             uRhymeVariantIndex = p.getInt(Keys.U_RHYME_VARIANT_INDEX, def.uRhymeVariantIndex),
             spellingHints = p.getInt(Keys.SPELLING_HINTS, def.spellingHints),
             dedicatedApostropheKey = p.getBoolean(KEY_DEDICATED_APOSTROPHE, def.dedicatedApostropheKey),
+            keyboardLayoutIndex = p.getInt(KEY_KEYBOARD_LAYOUT_INDEX, def.keyboardLayoutIndex),
             lumozyAutoCap = p.getBoolean(KEY_LUMOZY_AUTO_CAP, def.lumozyAutoCap),
             lumozyAutoSpace = p.getBoolean(KEY_LUMOZY_AUTO_SPACE, def.lumozyAutoSpace),
             lumozySmartSpaceFix = p.getBoolean(KEY_LUMOZY_SMART_SPACE_FIX, def.lumozySmartSpaceFix),
@@ -213,6 +217,7 @@ object IrisWuSettingsStore {
             putInt(Keys.U_RHYME_VARIANT_INDEX, s.uRhymeVariantIndex)
             putInt(Keys.SPELLING_HINTS, s.spellingHints)
             putBoolean(KEY_DEDICATED_APOSTROPHE, s.dedicatedApostropheKey)
+            putInt(KEY_KEYBOARD_LAYOUT_INDEX, s.keyboardLayoutIndex)
             putBoolean(KEY_LUMOZY_AUTO_CAP, s.lumozyAutoCap)
             putBoolean(KEY_LUMOZY_AUTO_SPACE, s.lumozyAutoSpace)
             putBoolean(KEY_LUMOZY_SMART_SPACE_FIX, s.lumozySmartSpaceFix)

@@ -46,6 +46,7 @@ class IrisWuSettingsFragment : Fragment() {
     private lateinit var hintsEdit: EditText
     private lateinit var schemaToggle: PillSegmentedToggle
     private lateinit var lumozyCommentToggle: PillSegmentedToggle
+    private lateinit var keyboardLayoutToggle: PillSegmentedToggle
     private var standardSyncer: ((Int, Boolean) -> Unit)? = null
     private var uRhymeSyncer: ((Int, Boolean) -> Unit)? = null
     private val switchSyncers = mutableListOf<() -> Unit>()
@@ -105,9 +106,22 @@ class IrisWuSettingsFragment : Fragment() {
         content.addView(stdCard)
         content.addView(sectionFooter(IrisWuL10n.captionWyHanzi(lang)))
 
-        // 3.5 键盘布局：独立 U+0027 小撇键
+        // 3.5 键盘布局：独立 U+0027 小撇键 + 键盘配列（推荐布局 / 小企鹅默认布局）
         content.addView(sectionHeader(IrisWuL10n.sectionKeyboardLayout(lang)))
         content.addView(buildKeyboardLayoutCard(lang))
+        val (layoutCard, layoutPill) = buildPillToggleCard(
+            leftText = IrisWuL10n.keyboardLayoutRecommended(lang),
+            rightText = IrisWuL10n.keyboardLayoutDefault(lang),
+            initialIndex = settings.keyboardLayoutIndex
+        ) { idx ->
+            updateSettings(settings.copy(keyboardLayoutIndex = idx))
+        }
+        keyboardLayoutToggle = layoutPill
+        content.addView(layoutCard, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = ctx.dp(10) })
+        content.addView(sectionFooter(IrisWuL10n.footerKeyboardLayout(lang)))
 
         // 3.55 吴语拼音文默认汉字注释（气泡状二选一：有汉字注释 / 无汉字注释）
         content.addView(sectionHeader(IrisWuL10n.sectionLumozyComment(lang)))
@@ -245,6 +259,13 @@ class IrisWuSettingsFragment : Fragment() {
             if (::lumozyCommentToggle.isInitialized) {
                 lumozyCommentToggle.setSelectedIndex(
                     if (target.lumozyDefaultComment) 0 else 1,
+                    animate = animate,
+                    notify = false
+                )
+            }
+            if (::keyboardLayoutToggle.isInitialized) {
+                keyboardLayoutToggle.setSelectedIndex(
+                    target.keyboardLayoutIndex,
                     animate = animate,
                     notify = false
                 )

@@ -24,8 +24,9 @@ import splitties.views.imageResource
 class TextKeyboard(
     context: Context,
     theme: Theme,
-    private val dedicatedApostrophe: Boolean = IrisWuSettingsStore.load().dedicatedApostropheKey
-) : BaseKeyboard(context, theme, buildLayout(dedicatedApostrophe)) {
+    private val dedicatedApostrophe: Boolean = IrisWuSettingsStore.load().dedicatedApostropheKey,
+    private val keyboardLayoutIndex: Int = IrisWuSettingsStore.load().keyboardLayoutIndex
+) : BaseKeyboard(context, theme, buildLayout(dedicatedApostrophe, keyboardLayoutIndex)) {
 
     enum class CapsState { None, Once, Lock }
 
@@ -34,15 +35,25 @@ class TextKeyboard(
 
         private val KEEP_CAPS_ON_CHAR = setOf("'", "(", "[", "{", "\"", "“", "‘")
 
-        fun buildLayout(dedicatedApostrophe: Boolean): List<List<KeyDef>> {
+        fun buildLayout(
+            dedicatedApostrophe: Boolean,
+            keyboardLayoutIndex: Int = 0
+        ): List<List<KeyDef>> {
+            // 0 = 推荐布局（逗号移到空格与句号之间），1 = 小企鹅默认布局
+            val recommended = keyboardLayoutIndex == 0
             val row4 = buildList {
                 add(LayoutSwitchKey("?123", ""))
-                add(CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative))
+                if (!recommended) {
+                    add(CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative))
+                }
                 add(LanguageKey())
                 if (dedicatedApostrophe) {
                     add(ApostropheKey(0.1f, KeyDef.Appearance.Variant.Alternative))
                 }
                 add(SpaceKey())
+                if (recommended) {
+                    add(CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative))
+                }
                 add(SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative))
                 add(ReturnKey())
             }
@@ -214,9 +225,15 @@ class TextKeyboard(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        space.mainText.text = buildString {
-            append(ime.displayName)
-            ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
+        space.mainText.text = when {
+            ime.uniqueName == "rime" &&
+                ime.subMode.name == IrisWuSettingsStore.SCHEMA_NAME_LUMOZY -> "拼音文"
+            ime.uniqueName == "rime" &&
+                ime.subMode.name == IrisWuSettingsStore.SCHEMA_NAME_SUWU -> "混合腔"
+            else -> buildString {
+                append(ime.displayName)
+                ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
+            }
         }
         if (capsState != CapsState.None) {
             capsStateAutoApplied = false
