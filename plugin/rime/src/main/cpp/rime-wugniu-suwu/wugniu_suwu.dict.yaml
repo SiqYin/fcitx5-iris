@@ -591,6 +591,7 @@ import_tables:
 鶗	di2
 媞	di2
 荑	di2
+蹏	di2
 地	di6
 弟	di6
 第	di6
@@ -700,6 +701,7 @@ import_tables:
 跙	tsiu1
 疽	tsiu1
 菹	tsiu1
+葅	tsiu1
 趄	tsiu1
 罝	tsiu1
 擠	tsi3
@@ -728,6 +730,7 @@ import_tables:
 狙	tshiu1
 趨	tshiu1
 青	tshi1
+鯖	tshi1
 釺	tshi1
 黐	tshi1
 取	tshiu3
@@ -758,6 +761,7 @@ import_tables:
 圾	si1
 死	si3
 洗	si3
+洒	si3
 璽	si3
 徙	si3
 蹝	si3
@@ -1073,8 +1077,8 @@ import_tables:
 銥	i1
 醫	i1
 翳	i1
-以	i1
-已	i1
+以	i1		#蘇州又音
+已	i1		#蘇州又音
 伊	i1
 蛜	i1
 噫	i1
@@ -1083,6 +1087,8 @@ import_tables:
 猗	i1
 漪	i1
 黟	i1
+以	i3
+已	i3
 匽	i3
 椅	i3
 旖	i3
@@ -1167,6 +1173,7 @@ import_tables:
 伕	fu1
 趺	fu1
 衭	fu1
+呋	fu1
 葑	fu1
 敷	fu1
 孚	fu1
@@ -2501,6 +2508,7 @@ import_tables:
 到	tau5
 倒	tau5
 島	tau5
+㠀	tau5
 叨	thau1
 滔	thau1
 韜	thau1
@@ -3386,8 +3394,10 @@ import_tables:
 佝	heu1
 齁	heu1
 吼	heu1
+吽	heu1
 鱟	heu5
 吼	heu5
+吽	heu5
 豞	heu5
 侯	gheu2
 猴	gheu2
@@ -3895,7 +3905,9 @@ import_tables:
 纜	le6
 欖	le6
 灠	le6
+擥	le6
 濫	le6
+爁	le6
 爛	le6
 蕾	le6
 耒	le6
@@ -4438,6 +4450,7 @@ import_tables:
 斂	lie6
 臉	lie6
 殮	lie6
+醶	lie6
 戀	lie6
 楝	lie6
 瀲	lie6
@@ -5146,6 +5159,14 @@ import_tables:
 婪	loe2
 卵	loe6
 亂	loe6
+漤	loe6
+壈	loe6
+燣	loe6
+𨎹	loe6
+顲	loe6
+醂	loe6
+浨	loe6
+𠓭	loe6
 簪	tsoe1
 詹	tsoe1
 瞻	tsoe1
@@ -6498,10 +6519,12 @@ import_tables:
 睜	tsen1
 錚	tsen1
 諍	tsen1
+鯖	tsen1
 枕	tsen3
 鴆	tsen3
 縝	tsen3
 稹	tsen3
+黰	tsen3
 准	tsen3
 準	tsen3
 整	tsen3
@@ -6961,6 +6984,7 @@ import_tables:
 另	lin6
 廩	lin6
 懍	lin6
+顲	lin6
 津	tsin1
 精	tsin1
 睛	tsin1
@@ -6996,6 +7020,7 @@ import_tables:
 津	tshin1
 青	tshin1
 清	tshin1
+鯖	tshin1
 氰	tshin1
 逡	tshin1
 寢	tshin3
@@ -8447,6 +8472,7 @@ import_tables:
 蛥	zeq8
 湜	zeq8
 譶	zeq8
+椊	zeq8
 个	keq7
 個	keq7
 嗰	keq7
@@ -8641,6 +8667,7 @@ import_tables:
 ⺀	diq8
 々	diq8
 疊	diq8
+昳	diq8
 迭	diq8
 瓞	diq8
 镻	diq8

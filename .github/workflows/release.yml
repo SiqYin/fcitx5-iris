@@ -61,6 +61,13 @@ jobs:
           | 吴语·苏沪混合腔（wugniu_suwu） | **默认方案**，全量搜狗词表 | [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) |
           | 吴语拼音文（wugniu_lumozy） | 汉字 ⇄ 拼音文 | 同上 |
 
+          ## v1.2.0 更新重点
+
+          - **同步上游 [wugniu_suwu](https://github.com/SiqYin/wugniu_suwu) 最新更新**：
+            - 拼音文方案（`wugniu_lumozy` 1.13.0 / `lua/lumozy.lua`）改为**全读音展开**：按 simplifier 之前的原字查 reverse db，逐字枚举与敲入字母匹配的全部读音组合（含 fuzz/derive 容差、`u/ou` 变体与后续音节异读），把同词多音的所有拼法全部列出。修复 `爾儂` 只出 `'nnon` 缺 `nnon`、`光線` 只出 `'kuansie` 缺 `'kuaonsie`、`上海` 只出 `zanhe` 缺 `zaonhe`、`啥辰光` 只出 `sazenkuan` 缺 `sazenkuaon` 等问题；多词句候选的后续词组同样完整展开；reverse db 加载失败时记录警告并降级。
+            - 词库同步：新增/补全 29 条字音条目（如 `以/已` 增补苏州又音 `i3`，以及 `蹏、葅、鯖、洒、呋、㠀、吽、擥、爁、醶、漤、壈、燣、顲、醂、浨、黰、椊、昳` 等），按安卓共享搜狗表惯例保持移除 `luna_pinyin.sogou` 导入行。
+            - 保留小鸢全部定制：独立 `U+0027` 小撇键与词首/声母后小撇联想、拼音文候选净化、宿主层智能辅助（句首大写/词间空格/误按纠错/标点回吃）与全部 App 内设置项。
+
           ## v1.1.3 更新重点
 
           - **修复「默认汉字标准」默认误偏问题与滑轨竖滑防误触**：
