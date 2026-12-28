@@ -1545,6 +1545,7 @@ import_tables:
 屙	khu1
 挎	khu1
 桍	khu1
+圐	khu1
 苦	khu3
 可	khu3
 坷	khu3
@@ -2781,6 +2782,7 @@ import_tables:
 皞	ghau6
 皡	ghau6
 皥	ghau6
+号	ghau6
 凹	au1
 拗	au1
 噢	au1
@@ -2930,6 +2932,7 @@ import_tables:
 釕	liau6
 撂	liau6
 䩍	liau6
+𢄺	liau6
 咾	lau6
 焦	tsiau1
 礁	tsiau1
@@ -2968,6 +2971,7 @@ import_tables:
 筱	siau3
 篠	siau3
 謏	siau3
+䒕	siau3
 笑	siau5
 樵	ziau2
 憔	ziau2
@@ -2976,6 +2980,12 @@ import_tables:
 剿	ziau2
 劁	ziau2
 繅	ziau2
+漅	ziau2
+勦	ziau2
+劋	ziau2
+𤃭	ziau2
+𨙹	ziau2
+𢄺	ziau2
 澆	ciau1
 驕	ciau1
 嬌	ciau1
@@ -3078,6 +3088,7 @@ import_tables:
 楽	yau2
 珧	yau2
 嶢	yau2
+洨	yau2
 舀	yau6
 校	yau6
 效	yau6
@@ -3233,6 +3244,7 @@ import_tables:
 盩	tseu1
 陬	tseu1
 諏	tseu1
+鯫	tseu1
 揪	tsieu1
 走	tseu3
 肘	tseu3
@@ -3279,6 +3291,8 @@ import_tables:
 艘	seu1
 獀	seu1
 溲	seu1
+廋	seu1
+廀	seu1
 收	seu1
 奢	seu1
 修	sieu1
@@ -3900,6 +3914,7 @@ import_tables:
 籟	le6
 癩	le6
 懶	le6
+嬾	le6
 覽	le6
 攬	le6
 纜	le6
@@ -3909,6 +3924,7 @@ import_tables:
 濫	le6
 爁	le6
 爛	le6
+孏	le6
 蕾	le6
 耒	le6
 銇	le6
@@ -6767,6 +6783,7 @@ import_tables:
 亨	hen1
 哼	hen1
 掀	hen1		#詞「hen1（撕）」之本字
+㧸	hen1		#詞「hen1（撕）」之雪螢正字
 擤	hen3
 狠	hen3
 很	hen3
@@ -7287,6 +7304,7 @@ import_tables:
 蔭	in1
 廕	in1
 殷	in1
+溵	in1
 慇	in1
 英	in1
 瑛	in1
@@ -7310,6 +7328,7 @@ import_tables:
 䌥	in3
 癮	in3
 檃	in3
+濦	in3
 讔	in3
 飲	in3
 影	in3
@@ -7630,6 +7649,8 @@ import_tables:
 衝	tshon1
 沖	tshon1
 忡	tshon1
+种	tshon1
+翀	tshon1
 穹	tshon1
 憧	tshon1
 琮	tshon1
@@ -7848,6 +7869,8 @@ import_tables:
 菝	baeq8
 鮁	baeq8
 襪	maeq8
+韈	maeq8
+韤	maeq8
 發	faeq7
 髮	faeq7
 法	faeq7
@@ -8148,6 +8171,7 @@ import_tables:
 押	aq7
 掠	liaq8
 略	liaq8
+圙	liaq8
 爵	tsiaq7
 雀	tsiaq7
 鵲	tshiaq7
@@ -8224,6 +8248,7 @@ import_tables:
 秣	meq8
 茉	meq8
 靺	meq8
+袜	meq8
 沒	meq8
 歿	meq8
 陌	meq8
@@ -9221,6 +9246,7 @@ import_tables:
 牧	moq8
 睦	moq8
 邈	moq8
+杢	moq8
 福	foq7
 輻	foq7
 幅	foq7
