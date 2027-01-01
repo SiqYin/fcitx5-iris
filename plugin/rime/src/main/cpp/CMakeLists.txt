@@ -87,7 +87,6 @@ install(FILES
         "rime-wugniu-suwu/luna_pinyin.sogou.schema.yaml"
         "rime-wugniu-suwu/symbols_wu.yaml"
         "rime-wugniu-suwu/wugniuji.ico"
-        "rime-wugniu-suwu/wugniuji.png"
         DESTINATION "${FCITX_INSTALL_DATADIR}/rime-data"
         COMPONENT prebuilt-assets
         )

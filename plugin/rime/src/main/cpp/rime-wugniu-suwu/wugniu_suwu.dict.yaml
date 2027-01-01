@@ -137,6 +137,7 @@ import_tables:
 伺	zy6
 飼	zy6
 嗣	zy6
+覗	zy6
 飤	zy6
 巳	zy6
 祀	zy6
@@ -2815,6 +2816,7 @@ import_tables:
 颩	piau1
 淲	piau1
 鑣	piau1
+杓	piau1
 表	piau3
 裱	piau3
 婊	piau3
@@ -3545,6 +3547,7 @@ import_tables:
 幽	ieu1
 㔷	ieu1
 呦	ieu1
+麀	ieu1
 友	ieu3
 黝	ieu3
 嘔	ieu3
@@ -4823,6 +4826,7 @@ import_tables:
 堰	ie5
 䞁	ie5
 夜	ie5
+鷰	ie5
 規	kue1
 鬹	kue1
 歸	kue1
@@ -5400,6 +5404,7 @@ import_tables:
 暵	hoe5
 罕	hoe5
 焊	hoe5
+洖	hoe5
 韓	ghoe2
 寒	ghoe2
 含	ghoe2
@@ -6815,6 +6820,7 @@ import_tables:
 并	pin1
 幷	pin1
 鑌	pin1
+玢	pin1
 邠	pin1
 豳	pin1
 餅	pin3
@@ -8630,8 +8636,10 @@ import_tables:
 劈	phiq7
 僻	phiq7
 擗	phiq7
+躃	phiq7
 癖	phiq7
 劈	phiq7
+躄	phiq7
 霹	phiq7
 匹	phiq7
 氕	phiq7
@@ -9456,6 +9464,7 @@ import_tables:
 舳	zoq8
 鑿	zoq8
 勺	zoq8
+杓	zoq8
 浞	zoq8
 㪬	zoq8
 𧮙	zoq8
